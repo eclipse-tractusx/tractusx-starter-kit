@@ -131,8 +131,14 @@ describe("the application under test", () => {
   it("deploys the chart of the pull request by default", () => {
     const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: "industry-core-hub" } });
     expect(parse(file(config, "toolbox.yaml")).applications).toEqual([
-      { name: "industry-core-hub", chart: "./charts/industry-core-hub" },
+      {
+        name: "industry-core-hub",
+        chart: "./charts/industry-core-hub",
+        images: ["industry-core-hub:ci"],
+        set: { "image.repository": "industry-core-hub", "image.tag": "ci", "image.pullPolicy": "Never" },
+      },
     ]);
+    expect(file(config, "e2e.yaml")).toContain("docker build -t industry-core-hub:ci .");
   });
 
   it("deploys the released chart from the Eclipse Tractus-X Helm repository", () => {
@@ -143,6 +149,7 @@ describe("the application under test", () => {
     expect(parse(file(config, "toolbox.yaml")).applications).toEqual([
       { name: "puris", chart: "puris", repository: "https://eclipse-tractusx.github.io/charts/dev" },
     ]);
+    expect(file(config, "e2e.yaml")).not.toContain("docker build");
   });
 
   it("writes no applications when none is selected", () => {
