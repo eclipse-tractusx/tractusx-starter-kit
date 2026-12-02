@@ -26,7 +26,7 @@
 # The bundle's `credentials` job installs httpx from PyPI *inside a container*;
 # behind a proxy, a captive portal or a firewall that blocks container traffic,
 # that fails although the images were pulled fine. This script gets the
-# packages on the host (or uses ./seed/wheels if a facilitator handed them out)
+# packages on the host (or uses ./seed/wheels if they are already there)
 # and runs the same job without network access.
 #
 # Run it from inside the bundle folder, after ./up.sh failed at that step:

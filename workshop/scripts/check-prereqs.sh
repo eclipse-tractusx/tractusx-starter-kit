@@ -29,9 +29,9 @@ set -uo pipefail
 ok=0
 warn=0
 fail=0
-pass() { printf '  \033[32m✔\033[0m %s\n' "$1"; ok=$((ok + 1)); }
-soft() { printf '  \033[33m!\033[0m %s\n' "$1"; warn=$((warn + 1)); }
-hard() { printf '  \033[31m✘\033[0m %s\n' "$1"; fail=$((fail + 1)); }
+pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; ok=$((ok + 1)); }
+soft() { printf '  \033[33mWARN\033[0m %s\n' "$1"; warn=$((warn + 1)); }
+hard() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fail=$((fail + 1)); }
 
 echo "Checking the workshop prerequisites..."
 echo

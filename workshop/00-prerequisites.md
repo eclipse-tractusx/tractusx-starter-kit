@@ -55,7 +55,7 @@ the **Ubuntu** terminal, never in PowerShell or CMD.
    git config --global core.autocrlf input
    ```
 
-> ⚠️ Clone and work **inside the Linux file system** (`~/...`), not under `/mnt/c/...`: it is
+> **Important:** clone and work **inside the Linux file system** (`~/...`), not under `/mnt/c/...`: it is
 > much faster, and the scripts keep their permissions and line endings.
 
 ## 0.2b macOS
@@ -132,11 +132,22 @@ cd tractusx-dataspace && docker compose --profile seed pull && cd ..
 
 ---
 
-## ✅ Checkpoint 0
+## Checkpoint 0
 
 - [ ] `./workshop/scripts/check-prereqs.sh` ends with **ready for the workshop**
 - [ ] `tractusx-dataspace/` exists and contains `up.sh`, `docker-compose.yaml` and `exchange.py`
 - [ ] `docker compose --profile seed pull` finished without errors
+
+## Summary
+
+In this module:
+
+- Docker, Python, `jq` and the other tools are installed, and `check-prereqs.sh` confirms it.
+- You have the workshop branch of the repository.
+- The dataspace bundle is in `tractusx-dataspace/` and its images are downloaded, so the workshop
+  does not depend on the network.
+
+**Next, module 1:** what each container of that dataspace does, and how a data exchange flows through them.
 
 [Workshop home](README.md) · [Module 1 →](01-concepts.md)
 

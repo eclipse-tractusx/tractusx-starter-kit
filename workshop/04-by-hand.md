@@ -120,7 +120,7 @@ curl -s -X POST "$GW/provider/management/v3/contractdefinitions/request" \
   | jq '.[] | {id: .["@id"], accessPolicyId, contractPolicyId, assetsSelector}'
 ```
 
-> 🔎 **Notice** `e2e-contract` from module 3: its `assetsSelector` is **empty**, which means
+> **Notice** `e2e-contract` from module 3: its `assetsSelector` is **empty**, which means
 > *every asset* of the provider. Keep that in mind, it matters in module 5.
 
 ## 4.5 Read the catalog (consumer)
@@ -271,7 +271,7 @@ python3 ../workshop/scripts/check.py 4
 
 ---
 
-## 🧩 Challenge 4: a parts list
+## Challenge 4: a parts list
 
 Offer a second asset, `parts-list`, whose data lives at `http://echo/parts`, and fetch it as the
 consumer. No new commands to learn: reuse what you did, changing IDs.
@@ -283,7 +283,7 @@ and negotiate the offer of `parts-contract`, not the one from `e2e-contract`.
 python3 ../workshop/scripts/check.py 4
 ```
 
-⭐ **Extra:** `curl ... "$GW/api/public/parts?color=red"` drops `?color=red` on the way to the
+**Optional extra:** `curl ... "$GW/api/public/parts?color=red"` drops `?color=red` on the way to the
 backend. Find the `dataAddress` property that forwards query parameters, create `parts-list-v2`
 with it, and prove it works.
 
@@ -294,6 +294,18 @@ with it, and prove it works.
 `proxyPath` has siblings: `proxyQueryParams`, `proxyMethod`, `proxyBody`. All are strings, `"true"`.
 
 </details>
+
+## Summary
+
+In this module:
+
+- As the provider, you created your own asset, an access policy, a usage policy and a contract
+  definition.
+- As the consumer, you read the catalog, picked your offer, negotiated, started a transfer, got the
+  EDR and pulled the data with it.
+- You saw what the provider's backend receives: the consumer's BPN and the contract agreement.
+
+**Next, module 5:** decide who may see your offers, and prove it.
 
 [← Module 3](03-first-exchange.md) · [Workshop home](README.md) · [Module 5 →](05-policies.md)
 

@@ -275,17 +275,17 @@ def run(number, verbose):
     if verbose:
         print(f"\n{BOLD}Module {number} · {title}{RESET}")
         for ok, message, hint, _ in checks:
-            mark = f"{GREEN}✔{RESET}" if ok else (f"{YELLOW}○{RESET}" if is_challenge(message) else f"{RED}✘{RESET}")
+            mark = f"{GREEN}PASS{RESET}" if ok else (f"{YELLOW}TODO{RESET}" if is_challenge(message) else f"{RED}FAIL{RESET}")
             print(f"  {mark} {message}")
             if not ok:
-                print(f"      {DIM}{hint}{RESET}")
+                print(f"         {DIM}{hint}{RESET}")
         print()
         if passed and challenges and all(c[0] for c in challenges):
-            print(f"  {GREEN}{BOLD}Module {number} complete, challenge included. 🏆{RESET}\n")
+            print(f"  {GREEN}{BOLD}Module {number} complete, challenge included.{RESET}\n")
         elif passed:
             print(f"  {GREEN}{BOLD}Checkpoint {number} passed.{RESET}" + (" Try the challenge next." if challenges else "") + "\n")
         else:
-            print(f"  {RED}Not yet.{RESET} Fix the ✘ lines above, then run this again.\n")
+            print(f"  {RED}Not yet.{RESET} Fix the FAIL lines above, then run this again.\n")
     return passed, challenges and all(c[0] for c in challenges)
 
 
@@ -293,8 +293,8 @@ def overview():
     print(f"\n{BOLD}Your workshop progress{RESET}  {DIM}({GW}){RESET}\n")
     for number, (title, _) in MODULES.items():
         passed, challenge = run(number, verbose=False)
-        mark = f"{GREEN}✔{RESET}" if passed else f"{DIM}·{RESET}"
-        extra = f" {YELLOW}🧩{RESET}" if challenge else ""
+        mark = f"{GREEN}PASS{RESET}" if passed else f"{DIM}....{RESET}"
+        extra = f" {DIM}(challenge done){RESET}" if challenge else ""
         print(f"  {mark} Module {number}  {title}{extra}")
     print(f"\n  {DIM}Details and hints: python3 ../workshop/scripts/check.py <module>{RESET}\n")
 

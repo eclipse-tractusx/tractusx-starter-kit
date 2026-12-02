@@ -114,9 +114,13 @@ Read the logs of one service (Ctrl+C to stop):
 docker compose logs -f provider-controlplane
 ```
 
+> **Note:** the connector logs show, every few seconds, `ERROR ... Failed to export ... localhost:4318`
+> with a stack trace. It is harmless: the images try to send telemetry to a collector this dataspace
+> does not have. Ignore those lines.
+
 ---
 
-## 🧩 Challenge 2: explore
+## Challenge 2: explore
 
 Answer these with `docker compose`, `curl` and the files in `tractusx-dataspace/` (answers below):
 
@@ -151,6 +155,17 @@ python3 ../workshop/scripts/check.py 2
    connector's DSP endpoint. The `verificationMethod` holds the public key that signs its tokens.
 
 </details>
+
+## Summary
+
+In this module:
+
+- You generated the bundle with the configurator and started it with `./up.sh`, which also
+  registered the participants in the BPN directory and issued their credentials.
+- You set `GW` and `KEY`, called a Management API, the echo backend and a DID document.
+- You know where to look: `./info.sh`, `docker compose ps`, `docker compose logs`.
+
+**Next, module 3:** your first data exchange between the provider and the consumer.
 
 [← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
 

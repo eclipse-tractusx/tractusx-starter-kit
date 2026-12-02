@@ -16,9 +16,9 @@ docker compose ps -a
 
 | You see | Meaning | Do |
 |---|---|---|
-| Every service `healthy`, `bdrs-seed`/`credentials` absent | ✅ All good | |
+| Every service `healthy`, `bdrs-seed`/`credentials` absent | All good | |
 | A service `exited (137)` | Killed for lack of memory | Raise Docker's memory, then `./down.sh && ./up.sh` |
-| A service `unhealthy` or `starting` for > 5 min | It cannot reach something it needs | `docker compose logs <service> --tail 100` |
+| A service `unhealthy` or `starting` for > 5 min | It cannot reach something it needs | `docker compose logs <service> --tail 100` (ignore the `localhost:4318` export errors: harmless telemetry noise) |
 | Nothing listed | The dataspace is not running | `./up.sh` |
 
 Then:

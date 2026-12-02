@@ -135,7 +135,7 @@ jq -n --arg did "$PROVIDER_DID" --arg dsp "$PROVIDER_DSP" --argjson ctx "$CTX" '
 jq -c '[.dataset] | flatten | map(select(.["dct:type"]["@id"]? == "https://w3id.org/catenax/taxonomy#DigitalTwinRegistry")) | map({id: .["@id"], type: .["dct:type"]["@id"]})' catalog.json
 ```
 
-## 🧩 Challenge: find the part
+## Challenge: find the part
 
 Using **only** the consumer's Management API and the provider's data plane (no direct
 `/provider/dtr/` calls!):
@@ -170,6 +170,16 @@ Q=$(printf %s '{"name":"manufacturerPartId","value":"WS-PART-001"}' | base64 | t
 
 </details>
 
+
+## Summary
+
+In this module:
+
+- You registered a digital twin whose identifiers are visible only to chosen partners.
+- You published the Digital Twin Registry as an asset, found it in the catalog by its type, and
+  looked the twin up through the connector, seeing only what the consumer is entitled to.
+
+**Next:** see [What's next](README.md#whats-next) for where to go from here.
 
 [← Module 5](05-policies.md) · [Workshop home](README.md)
 

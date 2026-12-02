@@ -130,7 +130,7 @@ python3 ../workshop/scripts/check.py 5
 
 ---
 
-## 🧩 Challenge 5: the secret asset
+## Challenge 5: the secret asset
 
 Create an asset `secret-asset` that **is offered** (it has a contract definition) but that the
 consumer **cannot see**. Prove it with `./see-catalog.sh`.
@@ -151,10 +151,22 @@ Your access policy needs a BPN that is not the consumer's. Any valid-looking BPN
 python3 ../workshop/scripts/check.py 5
 ```
 
-⭐ **Extra:** restrict the **usage** policy instead of the access policy (put the BPN constraint
+**Optional extra:** restrict the **usage** policy instead of the access policy (put the BPN constraint
 in `contractPolicyId`'s policy). Is the asset visible now? What happens when the consumer
 negotiates? Read the negotiation's `errorDetail`.
 
+
+## Summary
+
+In this module:
+
+- You restricted an offer to one partner with a `BusinessPartnerNumber` access policy.
+- You know the difference: the access policy decides what appears in the catalog, the contract
+  policy what has to be agreed.
+- You found and closed the most common policy mistake: a contract definition with an empty
+  `assetsSelector` offers every asset.
+
+**Next:** you completed the workshop. See [What's next](README.md#whats-next) to keep going. Finished early? Try the [bonus module on digital twins](06-bonus-digital-twins.md).
 
 [← Module 4](04-by-hand.md) · [Workshop home](README.md) · [Bonus →](06-bonus-digital-twins.md)
 

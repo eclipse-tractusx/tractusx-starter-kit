@@ -92,7 +92,7 @@ holds a matching credential **before** it shows the offer or signs the contract.
 
 ---
 
-## ✅ Checkpoint 1: concept quiz
+## Checkpoint 1: concept quiz
 
 Answer for yourself, then open the answers. No machine needed.
 
@@ -116,6 +116,18 @@ Answer for yourself, then open the answers. No machine needed.
 </details>
 
 **6/6?** Go on. **Fewer?** Re-read 1.3, it is the map for the rest of the day.
+
+## Summary
+
+In this module:
+
+- You know the parts of a dataspace: connector (control plane and data plane), wallet
+  (IdentityHub), IssuerService, BPN directory (BDRS), Digital Twin Registry and the gateway.
+- You know the two identities of a participant: the BPN and the DID.
+- You know the three objects a provider creates (asset, policy definition, contract definition) and
+  the path of an exchange: catalog, negotiation, transfer, pull.
+
+**Next, module 2:** start this dataspace on your laptop and look inside it.
 
 [← Module 0](00-prerequisites.md) · [Workshop home](README.md) · [Module 2 →](02-launch.md)
 

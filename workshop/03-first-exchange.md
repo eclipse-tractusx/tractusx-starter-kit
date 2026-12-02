@@ -16,24 +16,33 @@ step says otherwise. The checker is one level up: `../workshop/scripts/check.py`
 python3 exchange.py
 ```
 
-Expected output (IDs differ):
+Expected output (IDs and addresses differ):
 
 ```text
 provider: asset, policies and contract definition in place
-consumer: catalog offers e2e-asset (Y29udHJhY3QtZGVmaW5pdGlvbi1pZD1lMmUt...)
+consumer: catalog offers e2e-asset (ZTJlLWNvbnRyYWN0:ZTJlLWFzc2V0:NzYzYmI3OW...)
 consumer: negotiation FINALIZED
 consumer: transfer STARTED
 consumer: pulled through http://provider.local/api/public:
-  Hostname: 180ea3890bf9
+  Hostname: b87ca078cc0f
 IP: 127.0.0.1
-...
+IP: ::1
+IP: 172.20.0.5
+RemoteAddr: 172.20.0.11:33122
 GET / HTTP/1.1
 Host: echo
-...
+User-Agent: okhttp/5.3.2
+Accept-Encoding: gzip
+Connection: Keep-Alive
+Edc-Bpn:
 ```
 
 The last lines are the `echo` backend answering: **data travelled from the provider's backend,
-through the provider's data plane, to you, under a contract.** 🎉
+through the provider's data plane, to you, under a contract.**
+
+> **`Edc-Bpn:` looks empty?** It is not: `exchange.py` prints only the first 200 characters of
+> the answer, and the cut falls right there. The full header says `Edc-Bpn: BPNL000000000002`:
+> the provider's data plane tells its backend **who** is asking. You will see it whole in module 4.8.
 
 ## 3.2 Read what just happened
 
@@ -82,12 +91,16 @@ Open a second terminal, inside `tractusx-dataspace/`:
 docker compose logs -f provider-controlplane consumer-controlplane
 ```
 
-Run `python3 exchange.py` again in the first terminal and watch the DSP messages fly. (It is safe to
+> **Note:** the connector logs show, every few seconds, `ERROR ... Failed to export ... localhost:4318`
+> with a stack trace. It is harmless: the images try to send telemetry to a collector this dataspace
+> does not have. Ignore those lines.
+
+Run `python3 exchange.py` again in the first terminal and watch the connectors react. (It is safe to
 run twice: existing objects return `409 Conflict`, which the script ignores.)
 
 ---
 
-## 🧩 Challenge 3: turn the tables
+## Challenge 3: turn the tables
 
 The `consumer` also has a full connector. Make it the **provider** for once: the consumer offers
 the asset and the provider pulls it. Do not edit `exchange.py`: read its first lines, it takes
@@ -123,6 +136,17 @@ python3 ../workshop/scripts/check.py 3
    agreement + `UsagePurpose`). The contract definition links them: `accessPolicyId`, `contractPolicyId`.
 3. DSP is **asynchronous**: the API answers immediately with an ID, and the two connectors exchange
    messages in the background until the state reaches `FINALIZED` (or `TERMINATED`).
+
+## Summary
+
+In this module:
+
+- You ran a complete exchange: the provider published an offer, the consumer read the catalog,
+  negotiated a contract, started a transfer and pulled the data through the provider's data plane.
+- You matched each step of `exchange.py` to one Management API call.
+- You saw that negotiations and transfers exist on both connectors, and how to query them.
+
+**Next, module 4:** do every one of those steps yourself, with `curl`.
 
 [← Module 2](02-launch.md) · [Workshop home](README.md) · [Module 4 →](04-by-hand.md)
 
