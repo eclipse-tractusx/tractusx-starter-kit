@@ -108,6 +108,10 @@ jobs:
       # Artifacts do not keep file modes: make the bundles' scripts executable again.
       - name: Restore the executable bits
         run: find samples -type f \( -name '*.sh' -o -name '*.py' \) -exec chmod +x {} +
+      - name: The shell scripts parse and pass shellcheck
+        run: |
+          find samples -name '*.sh' -print0 | xargs -0 -n1 bash -n
+          find samples -name '*.sh' -print0 | xargs -0 shellcheck -S warning
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v3.21.3
@@ -162,6 +166,66 @@ jobs:
               nginx:1.27-alpine nginx -t
           done
 
+  # The Windows bundles (samples/windows-*), checked where they run: Windows
+  # PowerShell 5.1 on a Windows runner, which is also an administrator there.
+  check-windows:
+    name: Check the Windows scripts
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: samples
+          path: samples
+      - name: The PowerShell scripts parse
+        run: |
+          $failed = $false
+          Get-ChildItem samples -Recurse -Filter *.ps1 | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            foreach ($problem in $errors) {
+              $failed = $true
+              Write-Host "::error file=$($_.Name),line=$($problem.Extent.StartLineNumber)::$($problem.Message)"
+            }
+          }
+          if ($failed) { exit 1 }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.21.3
+      - name: Umbrella bundles pull and render on Windows (Helm 3)
+        run: |
+          foreach ($bundle in Get-ChildItem samples -Directory -Filter 'windows-umbrella-*') {
+            Write-Host "::group::$($bundle.Name)"
+            Push-Location $bundle.FullName
+            powershell -NoProfile -ExecutionPolicy Bypass -File .\pull-charts.ps1
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $extra = @()
+            if (Test-Path basyx.yaml) {
+              $extra = @('-f', 'basyx.yaml', '--post-renderer', (Resolve-Path helm-plugins\basyx-post-render\post-render.cmd).Path)
+            }
+            helm template umbrella charts/umbrella --namespace umbrella -f profile.yaml @extra -f values.yaml | Set-Content rendered.yaml
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            if ((Test-Path basyx.yaml) -and (Select-String -Path rendered.yaml -Pattern '^kind: Issuer' -Quiet)) {
+              Write-Host "::error::The BaSyx post-renderer left the cert-manager Issuer in $($bundle.Name)"; exit 1
+            }
+            Pop-Location
+            Write-Host '::endgroup::'
+          }
+      - name: hosts.ps1 adds and removes its block
+        run: |
+          $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+          $block = Join-Path $env:RUNNER_TEMP 'ci.block'
+          Set-Content $block -Value '# >>> ci >>>', '127.0.0.1 ci-check.tx.test', '# <<< ci <<<' -Encoding ASCII
+          powershell -NoProfile -ExecutionPolicy Bypass -File samples\windows-umbrella-default\hosts.ps1 -Block $block
+          if ($LASTEXITCODE -ne 0 -or -not (Select-String -Path $hostsFile -SimpleMatch 'ci-check.tx.test' -Quiet)) { throw 'The block was not added.' }
+          if ((Resolve-DnsName ci-check.tx.test -Type A).IPAddress -ne '127.0.0.1') { throw 'ci-check.tx.test does not resolve.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File samples\windows-umbrella-default\hosts.ps1 -Block $block -Remove
+          if (Select-String -Path $hostsFile -SimpleMatch 'ci-check.tx.test' -Quiet) { throw 'The block was not removed.' }
+
   # Docker Compose bundles, started as a user starts them, with a data exchange: the
   # default one (Eclipse Tractus-X registry) and one with the Eclipse BaSyx Go registry.
   compose-e2e:
@@ -201,7 +265,7 @@ jobs:
 
   deploy:
     name: Publish to GitHub Pages
-    needs: [build, check-outputs]
+    needs: [build, check-outputs, check-windows]
     if: >-
       github.repository == 'eclipse-tractusx/tractusx-starter-kit' &&
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

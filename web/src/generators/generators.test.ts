@@ -123,3 +123,57 @@ describe("the Eclipse BaSyx Go registry", () => {
   });
 });
 
+
+describe("the system the scripts run on", () => {
+  const paths = (config: Parameters<typeof bundleFor>[0]) => bundleFor(config).files.map((file) => file.path);
+  const windows = <T extends Parameters<typeof bundleFor>[0]>(config: T): T => reduce(config, { type: "os", os: "windows" }) as T;
+
+  it("gives Linux and macOS bash scripts", () => {
+    const config = defaultConfig("umbrella", "unix");
+    expect(paths(config)).toEqual(expect.arrayContaining(["pull-charts.sh", "install.sh", "network.sh", "uninstall.sh"]));
+    expect(paths(config).some((path) => path.endsWith(".ps1"))).toBe(false);
+    expect(bundleFor(config).shell).toBe("bash");
+  });
+
+  it("gives Windows PowerShell scripts for Docker Compose", () => {
+    const bundle = bundleFor(windows(defaultConfig("compose", "unix")));
+    expect(bundle.files.map((file) => file.path)).toEqual(expect.arrayContaining(["up.ps1", "info.ps1", "down.ps1"]));
+    expect(bundle.files.some((file) => file.path.endsWith(".sh"))).toBe(false);
+    expect(bundle.shell).toBe("powershell");
+    expect(bundle.run).toEqual(["powershell -ExecutionPolicy Bypass -File .\\up.ps1"]);
+    const up = bundle.files.find((file) => file.path === "up.ps1")!.content;
+    expect(up).toContain("\r\n");
+    expect(up).toContain("docker compose up -d --wait");
+  });
+
+  it("gives Windows PowerShell scripts for the Umbrella, network included", () => {
+    const bundle = bundleFor(windows(defaultConfig("umbrella", "unix")));
+    expect(bundle.files.map((file) => file.path)).toEqual(
+      expect.arrayContaining(["pull-charts.ps1", "install.ps1", "network.ps1", "hosts.ps1", "uninstall.ps1"]),
+    );
+    expect(bundle.files.some((file) => file.path.endsWith(".sh"))).toBe(false);
+    const network = bundle.files.find((file) => file.path === "network.ps1")!.content;
+    expect(network).toContain("$Namespace = 'umbrella'");
+    expect(network).not.toContain("@@");
+  });
+
+  it("runs the toolbox in WSL 2 on Windows", () => {
+    const bundle = bundleFor(windows(defaultConfig("toolbox", "unix")));
+    expect(bundle.files.map((file) => file.path)).toEqual(expect.arrayContaining(["up.sh", "up.ps1", "down.ps1", "tx-toolbox.sh", "hosts.ps1"]));
+    expect(bundle.files.find((file) => file.path === "up.ps1")!.content).toContain("wsl.exe --cd");
+  });
+
+  it("sets up the Umbrella's network around the install", () => {
+    const bundle = bundleFor(reduce(defaultConfig("umbrella", "unix"), { type: "namespace", namespace: "tx" }));
+    const install = bundle.files.find((file) => file.path === "install.sh")!.content;
+    expect(install.indexOf("./network.sh ingress")).toBeLessThan(install.indexOf("helm upgrade --install"));
+    expect(install.indexOf("./network.sh hosts")).toBeGreaterThan(install.indexOf("helm upgrade --install"));
+    expect(bundle.files.find((file) => file.path === "network.sh")!.content).toContain('NAMESPACE="tx"');
+    expect(bundle.files.find((file) => file.path === "uninstall.sh")!.content).toContain("./network.sh remove");
+  });
+
+  it("keeps the system on start over", () => {
+    const config = reduce(windows(defaultConfig("compose", "unix")), { type: "reset", target: "umbrella" });
+    expect(config.os).toBe("windows");
+  });
+});

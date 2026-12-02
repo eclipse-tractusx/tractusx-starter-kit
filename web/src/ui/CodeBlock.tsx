@@ -6,7 +6,7 @@ export interface CodeBlockProps {
   code: string;
   /** Shown in the bar above the code, e.g. a file name. Without it the copy button floats. */
   title?: ReactNode;
-  language?: "yaml" | "shell" | "text" | "markdown";
+  language?: "yaml" | "shell" | "powershell" | "text" | "markdown";
   maxHeight?: string;
   actions?: ReactNode;
   /** Wrap long lines instead of scrolling sideways, for commands people copy. */
@@ -58,7 +58,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 }
 
 function highlight(code: string, language: CodeBlockProps["language"]): ReactNode {
-  if (language !== "yaml" && language !== "shell") return code;
+  if (language !== "yaml" && language !== "shell" && language !== "powershell") return code;
   return code.split("\n").map((line, index) => (
     <span key={index}>
       {language === "yaml" ? yamlLine(line) : shellLine(line)}

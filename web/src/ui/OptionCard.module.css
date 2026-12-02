@@ -128,3 +128,31 @@
   height: 100%;
   object-fit: contain;
 }
+
+/* A large mark above the text, centred: for choices told apart by their logo */
+.stacked {
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-5, 1.5rem) var(--space-4);
+  text-align: center;
+}
+
+.stacked .media {
+  width: auto;
+  height: 4.5rem;
+  margin-bottom: var(--space-2);
+}
+
+.stacked .text {
+  align-items: center;
+}
+
+.stacked .titleRow {
+  justify-content: center;
+}
+
+.stacked .mark {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}

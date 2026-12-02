@@ -4,7 +4,8 @@ import { registryOf, type Config, type Participant } from "../model/dataspace";
 import issueCredentials from "../../../developer-toolbox/scripts/issue_credentials.py?raw";
 import exchange from "./assets/exchange.py?raw";
 import { registryById } from "../catalog/registries";
-import type { Bundle } from "./types";
+import { crlf, PS_HEADER, PS_PRELUDE, psRun } from "./powershell";
+import type { Bundle, GeneratedFile } from "./types";
 
 /**
  * The developer toolbox's dataspace as one Docker Compose file. Every value
@@ -30,6 +31,8 @@ export const IMAGES = {
   echo: "traefik/whoami:v1.10",
   curl: "curlimages/curl:8.11.1",
   python: "python:3.12-alpine",
+  /** Creates the token-signing key on Windows when openssl is not installed. */
+  openssl: "alpine:3.22",
 };
 
 /** Where a participant's registry listens: both serve the AAS API under /api/v3. */
@@ -679,6 +682,168 @@ echo "From inside the network the DSP addresses are http://<name>-dsp.local/api/
 `;
 }
 
+/** up.sh for Windows PowerShell. */
+function upPowerShell(): string {
+  return `${PS_HEADER}
+#
+# Starts the dataspace: a token-signing key on the first run, the containers,
+# then the participants' credentials from the IssuerService.
+${PS_PRELUDE}
+
+Assert-Command docker 'to run the dataspace (Docker Desktop)'
+
+if (-not (Test-Path .env)) {
+  New-Item -ItemType Directory -Force .secrets | Out-Null
+  if (Get-Command openssl -ErrorAction SilentlyContinue) {
+    Invoke-Checked openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .secrets/signing.key
+    Invoke-Checked openssl pkey -in .secrets/signing.key -pubout -out .secrets/signing.pub
+  } else {
+    # No openssl on this machine: create the key in a container.
+    Invoke-Checked docker run --rm -v "\${PWD}\\.secrets:/out" ${IMAGES.openssl} sh -ec \`
+      'apk add --no-cache -q openssl && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /out/signing.key && openssl pkey -in /out/signing.key -pubout -out /out/signing.pub'
+  }
+  $private = (Get-Content -Raw .secrets/signing.key).Trim() -replace "\\r", ''
+  $public = (Get-Content -Raw .secrets/signing.pub).Trim() -replace "\\r", ''
+  # UTF-8 without a byte order mark and with LF line ends, as docker compose reads it.
+  $content = 'TOKEN_SIGNER_PRIVATE_KEY="{0}"{2}TOKEN_SIGNER_PUBLIC_KEY="{1}"{2}' -f $private, $public, [char]10
+  [System.IO.File]::WriteAllText((Join-Path $PWD '.env'), $content, (New-Object System.Text.UTF8Encoding $false))
+}
+
+Write-Host 'Starting the dataspace (the first start pulls the images)...'
+Invoke-Checked docker compose up -d --wait --wait-timeout 600
+
+Write-Host 'Registering the participants in the BPN directory...'
+Invoke-Checked docker compose --profile seed run --rm bdrs-seed
+
+Write-Host "Issuing the participants' credentials..."
+$key = ''
+for ($i = 0; $i -lt 30 -and -not $key; $i++) {
+  # The IssuerService prints its one-time super-user key at startup.
+  $found = (Get-Output docker compose logs --no-log-prefix issuerservice) -split [char]10 |
+    Select-String -Pattern 'Please take note of the API Key: *([A-Za-z0-9+/=.]*)' | Select-Object -Last 1
+  if ($found) { $key = $found.Matches[0].Groups[1].Value } else { Start-Sleep -Seconds 2 }
+}
+if (-not $key) { throw 'The IssuerService did not print its API key; see: docker compose logs issuerservice' }
+$env:SUPER_USER_KEY = $key
+try { Invoke-Checked docker compose --profile seed run --rm credentials } finally { Remove-Item Env:SUPER_USER_KEY }
+
+& (Join-Path $PSScriptRoot 'info.ps1')
+`;
+}
+
+/** info.sh for Windows PowerShell. */
+function infoPowerShell(config: Config): string {
+  const lines = localRoutes(config).map(
+    (route) => `Write-Host ('  {0,-36} {1}' -f '${route.label}', "http://localhost:$port${route.path}")`,
+  );
+  const participants = config.participants.map(
+    (participant) => `Write-Host ('  {0,-12} {1,-18} {2}' -f '${participant.name}', '${participant.bpn}', '${didOf(participant)}')`,
+  );
+  return `${PS_HEADER}
+$ErrorActionPreference = 'Stop'
+$port = if ($env:GATEWAY_PORT) { $env:GATEWAY_PORT } else { '8080' }
+
+Write-Host ''
+Write-Host 'Participants:'
+${participants.join("\n")}
+Write-Host ''
+Write-Host 'APIs (management and data plane API key: ${API_KEY}; identity API key: ${IDENTITY_API_KEY.replace(/'/g, "''")}):'
+${lines.join("\n")}
+Write-Host ''
+Write-Host 'From inside the network the DSP addresses are http://<name>-dsp.local/api/v1/dsp/${DSP_VERSION}.'
+`;
+}
+
+function downPowerShell(): string {
+  return `${PS_HEADER}
+${PS_PRELUDE}
+
+Invoke-Checked docker compose --profile seed down --remove-orphans
+`;
+}
+
+/** The start, info and stop scripts: bash on Linux and macOS, PowerShell on Windows. */
+function scripts(config: Config): GeneratedFile[] {
+  if (config.os === "windows") {
+    return [
+      { path: "up.ps1", content: crlf(upPowerShell()), language: "powershell", summary: "Starts the dataspace and issues the credentials." },
+      { path: "info.ps1", content: crlf(infoPowerShell(config)), language: "powershell", summary: "Prints the participants, URLs and keys." },
+      { path: "down.ps1", content: crlf(downPowerShell()), language: "powershell", summary: "Stops it and removes the containers." },
+    ];
+  }
+  return [
+    { path: "up.sh", content: upScript(), language: "shell", summary: "Starts the dataspace and issues the credentials.", executable: true },
+    { path: "info.sh", content: infoScript(config), language: "shell", summary: "Prints the participants, URLs and keys.", executable: true },
+    {
+      path: "down.sh",
+      content: `#!/usr/bin/env bash\n${HEADER}\nset -euo pipefail\ncd "$(dirname "$0")"\ndocker compose --profile seed down --remove-orphans\n`,
+      language: "shell",
+      summary: "Stops it and removes the containers.",
+      executable: true,
+    },
+  ];
+}
+
+function runSection(config: Config): string {
+  const memory = Math.round(estimateMemory(config) * 10) / 10;
+  if (config.os === "windows") {
+    return `You need Docker Desktop with about ${memory} GB of memory for it, and PowerShell
+(Windows PowerShell 5.1 or PowerShell 7). Without \`openssl\` on the PATH, \`up.ps1\`
+creates the token-signing key in a small container.
+
+\`\`\`powershell
+${psRun("up.ps1")}     # starts it and issues the credentials; prints the URLs
+${psRun("info.ps1")}   # the URLs and keys again
+${psRun("down.ps1")}   # stops it
+\`\`\`
+
+Windows blocks scripts downloaded from the internet; \`-ExecutionPolicy Bypass\`
+allows them for this one run. Or unblock the folder once with
+\`Get-ChildItem -Recurse | Unblock-File\` and run \`.\\up.ps1\`.
+
+The gateway listens on \`localhost:8080\`; \`$env:GATEWAY_PORT = 9090\` before
+\`up.ps1\` moves it.`;
+  }
+  return `You need Docker with Compose v2 and about ${memory} GB of memory for it, and \`openssl\`.
+
+\`\`\`bash
+./up.sh      # starts it and issues the credentials; prints the URLs
+./info.sh    # the URLs and keys again
+./down.sh    # stops it
+\`\`\`
+
+The gateway listens on \`localhost:8080\`; \`GATEWAY_PORT=9090 ./up.sh\` moves it.`;
+}
+
+function trySection(config: Config, connector: string): string {
+  const query = `{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"QuerySpec"}`;
+  const url = `http://localhost:8080/${connector}/management/v3/assets/request`;
+  if (config.os === "windows") {
+    return `\`\`\`powershell
+python exchange.py   # ${connector} offers, the next connector negotiates and pulls
+\`\`\`
+
+Or call a management API yourself:
+
+\`\`\`powershell
+Invoke-RestMethod -Method Post -Uri ${url} \`
+  -Headers @{ 'x-api-key' = '${API_KEY}' } -ContentType 'application/json' \`
+  -Body '${query}'
+\`\`\``;
+  }
+  return `\`\`\`bash
+python3 exchange.py   # ${connector} offers, the next connector negotiates and pulls
+\`\`\`
+
+Or call a management API yourself:
+
+\`\`\`bash
+curl -s -H "x-api-key: ${API_KEY}" -H "Content-Type: application/json" \\
+  -d '${query}' \\
+  ${url}
+\`\`\``;
+}
+
 function readme(config: Config): string {
   const rows = config.participants
     .map(
@@ -692,8 +857,8 @@ function readme(config: Config): string {
 The developer toolbox's dataspace (the decentralized-identity profile of Umbrella
 ${toolboxPin.umbrellaChart}) as containers: a connector and an IdentityHub wallet per
 participant, the IssuerService, the BPN-DID directory (BDRS) and a gateway that
-plays the ingress. Every runtime keeps its state in memory: \`./down.sh\` and
-\`./up.sh\` start from a clean dataspace.
+plays the ingress. Every runtime keeps its state in memory: stopping it and
+starting it again gives a clean dataspace.
 
 | Participant | BPN | Connector | Digital Twin Registry |
 | --- | --- | --- | --- |
@@ -701,31 +866,13 @@ ${rows}
 
 ## Run it
 
-You need Docker with Compose v2 and about ${Math.round(estimateMemory(config) * 10) / 10} GB of memory for it, and \`openssl\`.
-
-\`\`\`bash
-./up.sh      # starts it and issues the credentials; prints the URLs
-./info.sh    # the URLs and keys again
-./down.sh    # stops it
-\`\`\`
-
-The gateway listens on \`localhost:8080\`; \`GATEWAY_PORT=9090 ./up.sh\` moves it.
+${runSection(config)}
 ${
   connector
     ? `
 ## Try it
 
-\`\`\`bash
-python3 exchange.py   # ${connector.name} offers, the next connector negotiates and pulls
-\`\`\`
-
-Or call a management API yourself:
-
-\`\`\`bash
-curl -s -H "x-api-key: ${API_KEY}" -H "Content-Type: application/json" \\
-  -d '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"QuerySpec"}' \\
-  http://localhost:8080/${connector.name}/management/v3/assets/request
-\`\`\`
+${trySection(config, connector.name)}
 `
     : ""
 }
@@ -774,25 +921,18 @@ export function composeBundle(config: Config): Bundle {
   const compose = `${HEADER}
 #
 # An Eclipse Tractus-X dataspace: ${config.participants.map((participant) => participant.name).join(", ")}.
-# Start it with ./up.sh: it creates the token-signing key (.env) first.
+# Start it with ${config.os === "windows" ? "up.ps1" : "./up.sh"}: it creates the token-signing key (.env) first.
 
 ${stringify(composeFile(config), { lineWidth: 0 })}`;
   return {
     name: "tractusx-dataspace",
-    run: ["./up.sh"],
+    run: config.os === "windows" ? [psRun("up.ps1")] : ["./up.sh"],
+    shell: config.os === "windows" ? "powershell" : "bash",
     files: [
       { path: "README.md", content: readme(config), language: "markdown", summary: "What runs and how to start it." },
       { path: "docker-compose.yaml", content: compose, language: "yaml", summary: "The services, with the Umbrella chart settings." },
       { path: "gateway/nginx.conf", content: nginxConf(config), language: "text", summary: "The ingress: hosts and paths to services." },
-      { path: "up.sh", content: upScript(), language: "shell", summary: "Starts the dataspace and issues the credentials.", executable: true },
-      { path: "info.sh", content: infoScript(config), language: "shell", summary: "Prints the participants, URLs and keys.", executable: true },
-      {
-        path: "down.sh",
-        content: `#!/usr/bin/env bash\n${HEADER}\nset -euo pipefail\ncd "$(dirname "$0")"\ndocker compose --profile seed down --remove-orphans\n`,
-        language: "shell",
-        summary: "Stops it and removes the containers.",
-        executable: true,
-      },
+      ...scripts(config),
       { path: "seed/plan.json", content: `${JSON.stringify(seedPlan(config), null, 2)}\n`, language: "text", summary: "Who gets which credentials." },
       { path: "seed/issue_credentials.py", content: issueCredentials, language: "text", summary: "The developer toolbox's credential issuance." },
       ...exchangeFile(config),

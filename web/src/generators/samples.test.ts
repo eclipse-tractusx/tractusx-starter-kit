@@ -12,7 +12,7 @@ import { bundleFor } from "./index";
 const out = process.env.SAMPLES_DIR;
 
 function samples(): Record<string, Config> {
-  const compose = defaultConfig("compose");
+  const compose = defaultConfig("compose", "unix");
   const bigger = reduce(compose, { type: "addParticipant" });
   const minimal = reduce(reduce(compose, { type: "standIn", key: "echo", value: false }), {
     type: "participant",
@@ -24,18 +24,26 @@ function samples(): Record<string, Config> {
     "compose-default": compose,
     "compose-three": bigger,
     "compose-basyx": reduce(compose, { type: "participant", uid: compose.participants[0].uid, patch: { registry: "basyx" } }),
-    "toolbox-default": defaultConfig("toolbox"),
-    "toolbox-three": reduce(defaultConfig("toolbox"), { type: "addParticipant" }),
-    "umbrella-default": defaultConfig("umbrella"),
-    "umbrella-basyx": reduce(reduce(defaultConfig("umbrella"), { type: "profile", profileId: "data-exchange" }), {
+    "toolbox-default": defaultConfig("toolbox", "unix"),
+    "toolbox-three": reduce(defaultConfig("toolbox", "unix"), { type: "addParticipant" }),
+    "umbrella-default": defaultConfig("umbrella", "unix"),
+    "umbrella-basyx": reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "data-exchange" }), {
       type: "umbrellaRegistry",
       registry: "basyx",
     }),
-    "umbrella-portal-plus": reduce(reduce(defaultConfig("umbrella"), { type: "profile", profileId: "portal" }), {
+    "umbrella-portal-plus": reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "portal" }), {
       type: "component",
       key: "edc-provider",
       on: true,
     }),
+    // The Windows bundles: CI parses their PowerShell and runs them on a Windows runner.
+    "windows-compose": reduce(compose, { type: "os", os: "windows" }),
+    "windows-toolbox": reduce(defaultConfig("toolbox", "unix"), { type: "os", os: "windows" }),
+    "windows-umbrella-default": reduce(defaultConfig("umbrella", "unix"), { type: "os", os: "windows" }),
+    "windows-umbrella-basyx": reduce(
+      reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "data-exchange" }), { type: "umbrellaRegistry", registry: "basyx" }),
+      { type: "os", os: "windows" },
+    ),
   };
 }
 
