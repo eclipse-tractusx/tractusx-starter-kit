@@ -21,3 +21,6 @@
 
 # Python bytecode from the developer toolbox scripts
 __pycache__/
+
+# Dataspace bundles generated during the workshop (workshop/)
+/tractusx-dataspace*/

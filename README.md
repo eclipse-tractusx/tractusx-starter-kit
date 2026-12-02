@@ -126,6 +126,14 @@ The wizard and generated Compose setup are not released yet. Visit the
 for the initial landing page, or follow [INSTALL.md](INSTALL.md) to preview it locally.
 No application build or package installation is currently required.
 
+## Hands-on workshop
+
+New to Tractus-X? The [**workshop**](workshop/README.md) takes you, in about two hours and at
+your own pace, from zero to your own dataspace: start it with the Docker Compose bundle, run a
+data exchange, then redo it by hand with your own asset, contract and access policy. Every module
+ends with a checkpoint you run against your own dataspace. Written for the Tractus-X Seventh
+Community Days; works on Linux, macOS and Windows (WSL 2).
+
 ## Repository governance
 
 - [Contribution guide and license headers](CONTRIBUTING.md)

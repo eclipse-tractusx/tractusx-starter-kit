@@ -1,0 +1,165 @@
+# Module 2 · Launch your dataspace
+
+> **Goal:** a running dataspace with two companies, and knowing how to look inside it.
+> · **Time:** 20 min (+ image download if you skipped module 0) · **You need:** module 0 done.
+
+[← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
+
+---
+
+## 2.1 Get the bundle
+
+The Starter Kit's **configurator** asks a few questions and generates a folder (a *bundle*) with
+everything needed to run a dataspace. If you did module 0 you already have it in
+`tractusx-dataspace/`: skip to 2.2.
+
+Open the configurator at <https://eclipse-tractusx.github.io/tractusx-starter-kit/#/configure>.
+It has three steps, and **its defaults are exactly what this workshop uses**: just click through.
+
+1. **Output:** **Docker Compose** (selected by default). Not *Developer Toolbox* or *Umbrella
+   Helm*: those need Kubernetes and are not used in this workshop.
+2. **Participants:** keep `provider` (connector and Eclipse Tractus-X Digital Twin Registry),
+   `consumer` (connector) and the **Sample backend**.
+3. **Download:** click **Download ZIP** (`tractusx-dataspace.zip`).
+
+Unzip it **in the terminal** (not with Finder or Explorer, which can drop the scripts'
+permissions), from the repository root:
+
+```bash
+unzip ~/Downloads/tractusx-dataspace.zip
+```
+
+> **Windows:** the browser saved the ZIP on the Windows side. From Ubuntu it is under
+> `/mnt/c/Users/<your Windows user>/Downloads/tractusx-dataspace.zip`.
+
+**No browser or no network?** The same bundle, generated from this repository (needs Node.js):
+
+```bash
+./workshop/scripts/generate-bundle.sh
+```
+
+Both give you exactly the same files: the website runs the generators in `web/src/generators/`
+in your browser, the script runs them in Node.js.
+
+## 2.2 Look before you start
+
+```bash
+cd tractusx-dataspace && ls
+```
+
+| File | What it is |
+|---|---|
+| `README.md` | What runs and how to start it, generated for *your* configuration. |
+| `docker-compose.yaml` | Every service of [module 1.2](01-concepts.md#12-the-cast-what-runs-in-your-dataspace), with the settings the Umbrella Helm charts would give it. |
+| `gateway/nginx.conf` | The "ingress": which hostname and path go to which container. |
+| `up.sh` / `down.sh` / `info.sh` | Start (and issue the credentials), stop, print URLs and keys. |
+| `seed/plan.json`, `seed/issue_credentials.py` | Who gets which credentials, and the script that asks the IssuerService for them. |
+| `exchange.py` | A complete data exchange, used in module 3. |
+
+Open `up.sh`. It is short: it creates a signing key, runs `docker compose up`, registers the
+participants in the BPN directory, then issues the credentials. Nothing magic.
+
+## 2.3 Start it
+
+```bash
+./up.sh
+```
+
+The first start takes 2–5 minutes (Java services warming up). It ends by printing the participants
+and the URLs, the output of `./info.sh`. Keep that output visible: you will need the DIDs.
+
+> **Port 8080 taken?** `export GATEWAY_PORT=9090` then `./up.sh`. Keep the variable in every
+> terminal you open.
+
+## 2.4 Set two shortcuts
+
+Every API call in this workshop uses these two variables. Set them in **each terminal** you open:
+
+```bash
+export GW="http://localhost:${GATEWAY_PORT:-8080}"
+```
+
+```bash
+export KEY=password
+```
+
+`KEY` is the Management API key of every connector in this dataspace. (Yes, `password`: this is a
+development setup, never production.)
+
+## 2.5 Find your way around
+
+What is running?
+
+```bash
+docker compose ps
+```
+
+Ask the provider's connector for its assets (none yet, so `[]`):
+
+```bash
+curl -s -X POST "$GW/provider/management/v3/assets/request" \
+  -H "x-api-key: $KEY" -H "Content-Type: application/json" \
+  -d '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"@type":"QuerySpec"}'
+```
+
+Call the backend that stands in for the provider's data source:
+
+```bash
+curl -s "$GW/echo/hello"
+```
+
+Read the logs of one service (Ctrl+C to stop):
+
+```bash
+docker compose logs -f provider-controlplane
+```
+
+---
+
+## 🧩 Challenge 2: explore
+
+Answer these with `docker compose`, `curl` and the files in `tractusx-dataspace/` (answers below):
+
+1. How many containers are running? Two services in `docker-compose.yaml` are *not* running.
+   Which ones, and why? (Hint: look for `profiles:`.)
+2. Through the gateway, the path `/provider/management/` reaches the provider's control plane. In
+   `gateway/nginx.conf`, find which **container and port** it is forwarded to.
+3. A DID `did:web:provider.local:identityhub:BPNL000000000001` resolves to the URL
+   `http://provider.local/identityhub/BPNL000000000001/did.json`. `provider.local` only exists inside
+   Docker, but you can ask the gateway while pretending to be that host:
+
+   ```bash
+   curl -s -H "Host: provider.local" "$GW/identityhub/BPNL000000000001/did.json" | jq
+   ```
+
+   Which `service` types does the provider's DID document advertise?
+
+
+Then run the checkpoint:
+
+```bash
+python3 ../workshop/scripts/check.py 2
+```
+
+<details>
+<summary>Answers</summary>
+
+1. `bdrs-seed` and `credentials` are in the `seed` profile: they are one-shot jobs that `up.sh` runs
+   with `docker compose --profile seed run --rm`, then they are removed.
+2. `provider-controlplane:8081`, path `/management/` (see the `server` block for `localhost`).
+3. `CredentialService` (where other connectors fetch the provider's credentials) and the
+   connector's DSP endpoint. The `verificationMethod` holds the public key that signs its tokens.
+
+</details>
+
+[← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
+
+---
+
+## NOTICE
+
+This work is licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
+
+- SPDX-License-Identifier: CC-BY-4.0
+- SPDX-FileCopyrightText: 2026 Contributors to the Eclipse Foundation
+- Source URL: https://github.com/eclipse-tractusx/tractusx-starter-kit
