@@ -17,6 +17,8 @@ export interface OptionCardProps {
   /** Selected and not changeable, e.g. required by another choice. */
   locked?: boolean;
   lockedReason?: string;
+  /** "row" puts the media beside the text; "stacked" puts a large one above it. */
+  layout?: "row" | "stacked";
   onSelect: () => void;
 }
 
@@ -33,9 +35,10 @@ export function OptionCard({
   disabled,
   locked,
   lockedReason,
+  layout = "row",
   onSelect,
 }: OptionCardProps) {
-  const classes = [styles.option, styles[kind], selected && styles.selected, locked && styles.locked]
+  const classes = [styles.option, styles[kind], layout === "stacked" && styles.stacked, selected && styles.selected, locked && styles.locked]
     .filter(Boolean)
     .join(" ");
   return (

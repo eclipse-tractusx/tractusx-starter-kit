@@ -1,6 +1,6 @@
 import type { Config, Problems } from "../../model/dataspace";
 
-export type StepId = "target" | "release" | "components" | "participants" | "testing" | "review";
+export type StepId = "target" | "system" | "release" | "components" | "participants" | "testing" | "review";
 
 export interface StepDef {
   id: StepId;
@@ -12,6 +12,7 @@ export function stepsFor(config: Config): StepDef[] {
     case "umbrella":
       return [
         { id: "target", label: "Output" },
+        { id: "system", label: "System" },
         { id: "release", label: "Release" },
         { id: "components", label: "Components" },
         { id: "review", label: "Download" },
@@ -19,6 +20,7 @@ export function stepsFor(config: Config): StepDef[] {
     case "toolbox":
       return [
         { id: "target", label: "Output" },
+        { id: "system", label: "System" },
         { id: "participants", label: "Participants" },
         { id: "testing", label: "Testing" },
         { id: "review", label: "Download" },
@@ -26,6 +28,7 @@ export function stepsFor(config: Config): StepDef[] {
     case "compose":
       return [
         { id: "target", label: "Output" },
+        { id: "system", label: "System" },
         { id: "participants", label: "Participants" },
         { id: "review", label: "Download" },
       ];
