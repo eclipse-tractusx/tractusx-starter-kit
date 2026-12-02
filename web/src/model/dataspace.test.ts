@@ -68,7 +68,7 @@ describe("the dataspace model", () => {
 
   it("brings TestLab and the test stand-ins with the toolbox", () => {
     const next = reduce(defaultConfig("compose"), { type: "target", target: "toolbox" });
-    expect(next.testlab.version).toBe("1.0.0a24");
+    expect(next.testlab.version).toBe("1.0.0a25");
     expect(next.standIns.stubCaller).toBe(true);
     expect(reduce(next, { type: "target", target: "compose" }).testlab.version).toBe("");
   });

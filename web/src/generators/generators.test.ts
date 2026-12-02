@@ -30,7 +30,7 @@ describe("the developer toolbox output", () => {
         { name: "consumer", bpn: "BPNL000000000002", connector: true, dtr: false },
       ],
       "stand-ins": { echo: true, "stub-caller": true, "submodel-server": true },
-      testlab: { version: "1.0.0a24", sut: "provider", engine: "consumer" },
+      testlab: { version: "1.0.0a25", sut: "provider", engine: "consumer" },
     });
   });
 });

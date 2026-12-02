@@ -160,7 +160,7 @@ applications:
     hosts: [my-product.local]
 
 testlab:
-  version: "1.0.0a24"
+  version: "1.0.0a25"
   sut: supplier
   engine: consumer
 ```
@@ -216,7 +216,7 @@ every participant is attested with; a participant's own `claims` are merged over
 | `stand-ins.stub-caller` | `true` | A system under test that calls back when told to (`stub_caller_url`). |
 | `stand-ins.submodel-server` | `true` | A payload store for submodels (`infrastructure.engine.dtr.submodel_base_url`). |
 | `applications[]` | none | Your Helm charts, deployed after the dataspace: `name`, `chart` (a path in your checkout, a chart name with `repository`, or `oci://…`), `version`, `namespace`, `values` (files), `set` (`key: value`), `images` (images built in the job, loaded into kind), `hosts` (hostnames to resolve), `wait`, `timeout`. |
-| `testlab.version` | `1.0.0a24` | The `tractusx-testlab` version installed from PyPI. Empty installs nothing. |
+| `testlab.version` | `1.0.0a25` | The `tractusx-testlab` version installed from PyPI. Empty installs nothing. 1.0.0a25 runs on the Eclipse Tractus-X SDK (`tractusx-sdk`) 0.8.5. |
 | `testlab.sut`, `testlab.engine` | the first two connectors | The participant under test and the one TestLab drives. |
 
 To deploy what your pull request builds, build the image in the job before the toolbox

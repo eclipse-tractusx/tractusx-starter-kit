@@ -40,7 +40,9 @@ export const toolboxPin = {
   umbrellaChart: "26.03.00",
   umbrellaRef: "umbrella-26.03.00",
   identityhubChart: "v0.4.0",
-  testlab: "1.0.0a24",
+  testlab: "1.0.0a25",
+  /** The Eclipse Tractus-X SDK (tractusx-sdk) that TestLab 1.0.0a25 runs on. */
+  sdk: "0.8.5",
 };
 
 /** The installer of the tx-toolbox command: `curl -fsSL … | bash`. */
