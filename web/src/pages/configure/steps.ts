@@ -1,6 +1,6 @@
 import type { Config, Problems } from "../../model/dataspace";
 
-export type StepId = "target" | "release" | "components" | "participants" | "testing" | "review";
+export type StepId = "target" | "release" | "components" | "participants" | "application" | "testing" | "review";
 
 export interface StepDef {
   id: StepId;
@@ -20,6 +20,7 @@ export function stepsFor(config: Config): StepDef[] {
       return [
         { id: "target", label: "Output" },
         { id: "participants", label: "Participants" },
+        { id: "application", label: "Application" },
         { id: "testing", label: "Testing" },
         { id: "review", label: "Download" },
       ];
