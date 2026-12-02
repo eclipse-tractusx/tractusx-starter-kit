@@ -301,11 +301,16 @@ runs:
           --plan "${TOOLBOX_PLAN}" \
           --disabled-values "${TOOLBOX_OUT}/disabled.values.yaml"
 
+        # Download the profile ourselves: helm fetches a URL given to -f with
+        # no retry, so one slow answer from raw.githubusercontent.com fails the run.
         profile_url="https://raw.githubusercontent.com/eclipse-tractusx/tractus-x-umbrella/${UMBRELLA_VALUES_REF}/charts/umbrella/values-adopter-decentralized-identityhub.yaml"
+        profile_values="${TOOLBOX_OUT}/umbrella-profile.values.yaml"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 120 \
+          -o "${profile_values}" "${profile_url}"
         rendered="${RUNNER_TEMP}/umbrella-rendered.yaml"
         helm template umbrella "${chart_dir}" \
           --namespace "${UMBRELLA_NAMESPACE}" \
-          -f "${profile_url}" \
+          -f "${profile_values}" \
           -f "${UMBRELLA_CI_VALUES}" \
           -f "${TOOLBOX_OUT}/disabled.values.yaml" \
           -f "${TOOLBOX_OUT}/participants.values.yaml" \
@@ -316,7 +321,7 @@ runs:
         python "${TOOLBOX_DIR}/scripts/validate_manifest.py" \
           --plan "${TOOLBOX_PLAN}" --manifest "${rendered}"
         echo "UMBRELLA_CHART_DIR=${chart_dir}" >> "${GITHUB_ENV}"
-        echo "UMBRELLA_PROFILE_URL=${profile_url}" >> "${GITHUB_ENV}"
+        echo "UMBRELLA_PROFILE_VALUES=${profile_values}" >> "${GITHUB_ENV}"
         echo "UMBRELLA_RENDERED=${rendered}" >> "${GITHUB_ENV}"
 
     # ------------------------------------------------------------------
@@ -522,7 +527,7 @@ runs:
 
         helm install umbrella "${UMBRELLA_CHART_DIR}" \
           --namespace "${UMBRELLA_NAMESPACE}" --create-namespace \
-          -f "${UMBRELLA_PROFILE_URL}" \
+          -f "${UMBRELLA_PROFILE_VALUES}" \
           -f "${UMBRELLA_CI_VALUES}" \
           -f "${TOOLBOX_OUT}/disabled.values.yaml" \
           -f "${TOOLBOX_OUT}/participants.values.yaml" \
