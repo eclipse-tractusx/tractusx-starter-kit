@@ -39,13 +39,42 @@ import pathlib
 import subprocess
 import sys
 
+import yaml
+
 
 def _run(command: list[str]) -> None:
     print("+ " + " ".join(command), flush=True)
     subprocess.run(command, check=True)
 
 
+def build_dependencies(chart: pathlib.Path) -> None:
+    """Fetch the subcharts of a chart from the checkout, as `helm package` would.
+
+    `helm dependency build` only finds a repository it knows, so every
+    repository the chart names is added first, under a name of its own.
+    """
+    manifest = yaml.safe_load((chart / "Chart.yaml").read_text()) or {}
+    repositories = sorted(
+        {
+            dependency["repository"]
+            for dependency in manifest.get("dependencies") or []
+            if str(dependency.get("repository", "")).startswith(("http://", "https://"))
+        }
+    )
+    if not manifest.get("dependencies"):
+        return
+    for index, repository in enumerate(repositories):
+        _run(["helm", "repo", "add", "--force-update", f"toolbox-dependency-{index}", repository])
+    if repositories:
+        _run(["helm", "repo", "update"])
+    _run(["helm", "dependency", "build", str(chart)])
+
+
 def deploy(application: dict, cluster: str) -> None:
+    chart = pathlib.Path(application["chart"])
+    if not application["repository"] and (chart / "Chart.yaml").is_file():
+        build_dependencies(chart)
+
     for image in application["images"]:
         # `kind load` cannot carry a digest (`name@sha256:…`); a tag built in
         # this job is what it is for.

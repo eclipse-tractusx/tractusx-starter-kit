@@ -1,3 +1,4 @@
+import type { ApplicationSource } from "../catalog/applications";
 import { defaultRelease } from "../catalog/releases";
 import type { RegistryKind } from "../catalog/registries";
 import { profileById, withRequirements } from "../catalog/umbrella";
@@ -33,6 +34,13 @@ export interface Config {
   participants: Participant[];
   standIns: StandIns;
   testlab: { version: string; sut: string; engine: string };
+  /** The product under test, deployed next to the dataspace (developer toolbox only). Empty id: none. */
+  application: {
+    id: string;
+    source: ApplicationSource;
+    /** The folder of the TCK the CI workflow runs. Empty: every e2eTests path in the repository's .tractusx. */
+    tck: string;
+  };
   umbrella: { profileId: string; components: string[]; namespace: string; registry: RegistryKind };
 }
 
@@ -57,6 +65,7 @@ export function defaultConfig(target: Target = "compose"): Config {
     participants: defaultParticipants(),
     standIns: { echo: true, stubCaller: target === "toolbox", submodelServer: target === "toolbox" },
     testlab: { version: target === "toolbox" ? "1.0.0a24" : "", sut: "", engine: "" },
+    application: { id: "", source: "pull-request", tck: "" },
     umbrella: { profileId: profile.id, components: [...profile.enables], namespace: "umbrella", registry: "tractusx" },
   };
 }
@@ -69,6 +78,7 @@ export type Action =
   | { type: "removeParticipant"; uid: string }
   | { type: "standIn"; key: keyof StandIns; value: boolean }
   | { type: "testlab"; patch: Partial<Config["testlab"]> }
+  | { type: "application"; patch: Partial<Config["application"]> }
   | { type: "profile"; profileId: string }
   | { type: "component"; key: string; on: boolean }
   | { type: "namespace"; namespace: string }
@@ -109,6 +119,8 @@ export function reduce(config: Config, action: Action): Config {
       return { ...config, standIns: { ...config.standIns, [action.key]: action.value } };
     case "testlab":
       return { ...config, testlab: { ...config.testlab, ...action.patch } };
+    case "application":
+      return { ...config, application: { ...config.application, ...action.patch } };
     case "profile": {
       const profile = profileById(action.profileId);
       return { ...config, umbrella: { ...config.umbrella, profileId: profile.id, components: [...profile.enables] } };

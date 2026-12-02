@@ -123,3 +123,45 @@ describe("the Eclipse BaSyx Go registry", () => {
   });
 });
 
+
+describe("the application under test", () => {
+  const file = (config: ReturnType<typeof defaultConfig>, path: string) =>
+    bundleFor(config).files.find((candidate) => candidate.path === path)!.content;
+
+  it("deploys the chart of the pull request by default", () => {
+    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: "industry-core-hub" } });
+    expect(parse(file(config, "toolbox.yaml")).applications).toEqual([
+      { name: "industry-core-hub", chart: "./charts/industry-core-hub" },
+    ]);
+  });
+
+  it("deploys the released chart from the Eclipse Tractus-X Helm repository", () => {
+    const config = reduce(defaultConfig("toolbox"), {
+      type: "application",
+      patch: { id: "puris", source: "release" },
+    });
+    expect(parse(file(config, "toolbox.yaml")).applications).toEqual([
+      { name: "puris", chart: "puris", repository: "https://eclipse-tractusx.github.io/charts/dev" },
+    ]);
+  });
+
+  it("writes no applications when none is selected", () => {
+    expect(parse(file(defaultConfig("toolbox"), "toolbox.yaml")).applications).toBeUndefined();
+  });
+
+  it("runs the TCK at the path given instead, when there is one", () => {
+    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { tck: "tests/tck" } });
+    const workflow = file(config, "e2e.yaml");
+    expect(workflow).toContain('testlab run "tests/tck/index.yaml" --config "$VARIABLES" --yes');
+    expect(workflow).not.toContain(".tractusx");
+    expect(file(config, "README.md")).toContain("tx-toolbox testlab run tests/tck/index.yaml");
+  });
+
+  it("runs the TCKs the repository names in .tractusx", () => {
+    const workflow = file(defaultConfig("toolbox"), "e2e.yaml");
+    expect(workflow).toContain("yq '.e2eTests[].path' .tractusx");
+    expect(workflow).toContain('testlab run "$path/index.yaml" --config "$VARIABLES" --yes');
+    expect(workflow).not.toContain("my.tck");
+    expect(parse(workflow).jobs.e2e.steps.length).toBeGreaterThan(2);
+  });
+});
