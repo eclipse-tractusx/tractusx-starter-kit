@@ -40,6 +40,40 @@ const CONTENTS: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
+/** The default dataspace, as the architecture diagram draws it. */
+type Store = "memory" | "postgres";
+const UMBRELLA_PARTS: {
+  name: string;
+  role: string;
+  store: Store;
+  kind: "connector" | "service" | "registry";
+  /** Can be switched off in toolbox.yaml. */
+  optional?: boolean;
+}[] = [
+  { name: "Connector", role: "provider", store: "memory", kind: "connector", optional: true },
+  { name: "Connector", role: "consumer", store: "memory", kind: "connector", optional: true },
+  { name: "Wallet", role: "provider · IdentityHub + Vault", store: "memory", kind: "service" },
+  { name: "Wallet", role: "consumer · IdentityHub + Vault", store: "memory", kind: "service" },
+  { name: "IssuerService", role: "issues credentials + Vault", store: "memory", kind: "service" },
+  { name: "BDRS", role: "BPN → DID directory", store: "memory", kind: "service" },
+  { name: "Digital Twin Registry", role: "provider", store: "postgres", kind: "registry", optional: true },
+];
+
+/** Lets a camel-case name such as IssuerService break between its words on narrow screens. */
+function breakable(name: string) {
+  return name.split(/(?<=[a-z])(?=[A-Z])/).flatMap((word, index) => (index ? [<wbr key={index} />, word] : [word]));
+}
+
+const OPTIONAL = <span className="visually-hidden"> (optional)</span>;
+
+const RUN_STEPS: { title: string; code?: boolean }[] = [
+  { title: "Start a cluster in Docker" },
+  { title: "Deploy the Umbrella chart" },
+  { title: "Issue the credentials" },
+  { title: "testlab run", code: true },
+  { title: "Throw it all away" },
+];
+
 const ACTION = `jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -206,7 +240,99 @@ export function ToolboxPage() {
         </div>
       </Section>
 
-      <Section eyebrow="Where it runs" title="The same dataspace in CI and on your machine">
+      <Section
+        eyebrow="Inside it"
+        title="What runs where"
+        lead="The default configuration: two participants, one of them with a Digital Twin Registry. The Umbrella chart is one Helm release; the stand-ins and your application run beside it in the same kind cluster."
+      >
+        <div className={styles.arch}>
+          <figure className={styles.archFigure}>
+            <div className={styles.archHost}>
+              <span className={styles.archLabel}>GitHub runner or your machine · Docker</span>
+              <div className={styles.archCluster}>
+                <div className={styles.archClusterHead}>
+                  <span className={styles.archClusterLabel}>kind cluster · Kubernetes in Docker</span>
+                  <span className={styles.archIngress}>
+                    <Icon name="network" size={14} /> Ingress on 127.0.0.1
+                  </span>
+                </div>
+                <div className={styles.archUmbrella}>
+                  <span className={styles.archUmbrellaTitle}>
+                    Eclipse Tractus-X Umbrella Helm chart{" "}
+                    <span className={styles.archVersion}>{toolboxPin.umbrellaChart}</span>
+                  </span>
+                  <ul className={styles.archGrid}>
+                    {UMBRELLA_PARTS.map((part) => (
+                      <li
+                        key={`${part.name}-${part.role}`}
+                        className={[styles.archTile, styles[`archTile_${part.kind}`]].filter(Boolean).join(" ")}
+                      >
+                        <strong>
+                          {breakable(part.name)}
+                          {part.optional && OPTIONAL}
+                        </strong>
+                        <span className={styles.archRole}>{part.role}</span>
+                        <span className={styles.archStore}>
+                          <span className={part.store === "memory" ? styles.archDot : styles.archSquare} aria-hidden />
+                          {part.store === "memory" ? "in memory" : "own Postgres"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className={styles.archExtras}>
+                  <div className={styles.archExtra}>
+                    <strong>Stand-ins{OPTIONAL}</strong>
+                    <span>echo backend · stub caller · submodel server</span>
+                  </div>
+                  <div className={styles.archExtra}>
+                    <strong>Your application{OPTIONAL}</strong>
+                    <span>the chart and images of your pull request</span>
+                  </div>
+                </div>
+              </div>
+              <div className={styles.archHostRow}>
+                <div className={styles.archExtra}>
+                  <strong>TestLab{OPTIONAL}</strong>
+                  <span>on the host, with a variables file naming every URL</span>
+                </div>
+                <div className={`${styles.archExtra} ${styles.archExtraSolid}`}>
+                  <strong>tx-toolbox or the GitHub Action</strong>
+                  <span>tx-toolbox keeps its own kubeconfig; the Action uses the runner&apos;s</span>
+                </div>
+              </div>
+            </div>
+            <figcaption className={styles.archLegend}>
+              <span>
+                <span className={styles.archDot} aria-hidden /> in memory
+              </span>
+              <span>
+                <span className={styles.archSquare} aria-hidden /> own Postgres, inside the cluster too
+              </span>
+              <span>Dashed: optional, set in toolbox.yaml. Each connector can be switched off too.</span>
+            </figcaption>
+          </figure>
+          <div className={styles.archSide}>
+            <ol className={styles.archSteps}>
+              {RUN_STEPS.map((step, index) => (
+                <li key={step.title}>
+                  <span className={index === RUN_STEPS.length - 1 ? styles.archStepLast : styles.archStepNumber}>
+                    {index + 1}
+                  </span>
+                  {step.code ? <code>{step.title}</code> : step.title}
+                </li>
+              ))}
+            </ol>
+            <p className={styles.archTime}>About 5 minutes to start, on a GitHub runner</p>
+            <p className={styles.archNote}>
+              Only the registry keeps a database, and it goes with the cluster too, so every run starts from the same
+              clean dataspace.
+            </p>
+          </div>
+        </div>
+      </Section>
+
+      <Section alt eyebrow="Where it runs" title="The same dataspace in CI and on your machine">
         <Tabs
           label="Where the toolbox runs"
           value={where}
@@ -271,7 +397,7 @@ export function ToolboxPage() {
         </Tabs>
       </Section>
 
-      <Section alt eyebrow="On your machine" title="Commands and what they change">
+      <Section eyebrow="On your machine" title="Commands and what they change">
         <div className={styles.split}>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
@@ -318,6 +444,7 @@ export function ToolboxPage() {
       </Section>
 
       <Section
+        alt
         eyebrow="Configure it"
         title="One toolbox.yaml, merged over the default"
         lead="Your file only holds the keys you change: mappings merge, lists such as participants replace the default. The configurator writes this file for you."
