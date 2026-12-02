@@ -1,4 +1,4 @@
-export type Language = "yaml" | "shell" | "markdown" | "text";
+export type Language = "yaml" | "shell" | "powershell" | "markdown" | "text";
 
 export interface GeneratedFile {
   /** Path inside the bundle, with "/" separators. */
@@ -16,4 +16,6 @@ export interface Bundle {
   files: GeneratedFile[];
   /** The commands that start it, in order, shown in the review step. */
   run: string[];
+  /** The shell those commands are typed in. */
+  shell: "bash" | "powershell";
 }
