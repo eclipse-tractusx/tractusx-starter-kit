@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { applicationById } from "../../catalog/applications";
 import { defaultConfig, reduce, type Config, type Target } from "../../model/dataspace";
 
 const KEY = "tx-configurator";
@@ -14,6 +15,7 @@ function withDefaults(saved: Config): Config {
     ...saved,
     participants: saved.participants.map((participant) => ({ ...participant, registry: participant.registry ?? "tractusx" })),
     umbrella: { ...saved.umbrella, registry: saved.umbrella.registry ?? "tractusx" },
+    application: saved.application ?? { id: "", source: "pull-request", tck: "" },
   };
 }
 
@@ -31,11 +33,15 @@ function load(target?: string): Config {
   return isTarget(target) ? reduce(base, { type: "target", target }) : base;
 }
 
-export function useConfig(target?: string) {
+export function useConfig(target?: string, app?: string) {
   const [config, dispatch] = useReducer(reduce, target, load);
   useEffect(() => {
     if (isTarget(target)) dispatch({ type: "target", target });
   }, [target]);
+  // A link such as #/configure?target=toolbox&app=industry-core-hub selects the application.
+  useEffect(() => {
+    if (app && applicationById(app)) dispatch({ type: "application", patch: { id: app } });
+  }, [app]);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(config));

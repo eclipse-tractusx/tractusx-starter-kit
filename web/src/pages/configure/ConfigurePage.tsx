@@ -25,8 +25,8 @@ const TITLES: Record<StepId, { title: string; lead: string }> = {
   review: { title: "Download and run", lead: "Check the files, then download them as a ZIP." },
 };
 
-export function ConfigurePage({ target }: { target?: string }) {
-  const [config, dispatch] = useConfig(target);
+export function ConfigurePage({ target, app }: { target?: string; app?: string }) {
+  const [config, dispatch] = useConfig(target, app);
   const steps = stepsFor(config);
   const [current, setCurrent] = useState<StepId>(target ? (steps[1]?.id ?? "target") : "target");
   const heading = useRef<HTMLHeadingElement>(null);

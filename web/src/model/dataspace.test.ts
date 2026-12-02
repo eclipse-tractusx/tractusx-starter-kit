@@ -73,3 +73,15 @@ describe("the dataspace model", () => {
     expect(reduce(next, { type: "target", target: "compose" }).testlab.version).toBe("");
   });
 });
+
+import { parseHash } from "../router";
+
+describe("a link to the configurator", () => {
+  it("names the target and the application", () => {
+    expect(parseHash("#/configure?target=toolbox&app=industry-core-hub")).toEqual({
+      page: "configure",
+      target: "toolbox",
+      app: "industry-core-hub",
+    });
+  });
+});

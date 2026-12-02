@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 export type Route =
   | { page: "home" }
   | { page: "toolbox" }
-  | { page: "configure"; target?: string } | { page: "not-found"; path: string };
+  | { page: "configure"; target?: string; app?: string } | { page: "not-found"; path: string };
 
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
@@ -15,8 +15,10 @@ export function parseHash(hash: string): Route {
   if (clean === "/" || clean === "") return { page: "home" };
   if (clean === "/toolbox") return { page: "toolbox" };
   if (clean === "/configure") {
-    const target = new URLSearchParams(query).get("target") ?? undefined;
-    return { page: "configure", target };
+    const params = new URLSearchParams(query);
+    const target = params.get("target") ?? undefined;
+    const app = params.get("app") ?? undefined;
+    return { page: "configure", target, app };
   }
   return { page: "not-found", path: clean };
 }
