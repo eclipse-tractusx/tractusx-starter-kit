@@ -31,12 +31,13 @@ Works on **Linux, macOS and Windows (WSL 2)**.
 | # | Module | You will | Time |
 |---|---|---|---|
 | 0 | [Prepare your machine](00-prerequisites.md) | Install the tools, download the images. **Do it before the workshop.** | 15 min, at home |
+| | Kick-off | Meet the coaches, see what you will build and learn | 5 min |
 | 1 | [The dataspace in 10 minutes](01-concepts.md) | Learn what every container does | 10 min |
 | 2 | [Launch your dataspace](02-launch.md) | Generate the bundle, start it, look around | 20 min |
 | 3 | [Your first data exchange](03-first-exchange.md) | Run an exchange and read every step | 15 min |
 | 4 | [Do it by hand](04-by-hand.md) | Offer your own asset and fetch it with `curl` | 40 min |
 | 5 | [Policies: who may see what](05-policies.md) | Restrict an offer to one partner, and prove it | 25 min |
-| | Wrap-up | [What's next](#whats-next) | 10 min |
+| | Wrap-up | [What's next](#whats-next), and your feedback | 5 min |
 | Bonus | [Digital twins](06-bonus-digital-twins.md) | Only if you finish early, or at home | 30 min |
 
 Keep the [cheat sheet](cheatsheet.md) open in a tab.
