@@ -40,6 +40,26 @@ const CONTENTS: { icon: IconName; title: string; text: string }[] = [
   },
 ];
 
+/** The default dataspace, as the architecture diagram draws it. */
+type Store = "memory" | "postgres";
+const UMBRELLA_PARTS: { name: string; role: string; store: Store; kind: "connector" | "service" | "registry" }[] = [
+  { name: "Connector", role: "provider", store: "memory", kind: "connector" },
+  { name: "Connector", role: "consumer", store: "memory", kind: "connector" },
+  { name: "Wallet", role: "provider · IdentityHub", store: "memory", kind: "service" },
+  { name: "Wallet", role: "consumer · IdentityHub", store: "memory", kind: "service" },
+  { name: "IssuerService", role: "issues the credentials", store: "memory", kind: "service" },
+  { name: "BDRS", role: "BPN → DID directory", store: "memory", kind: "service" },
+  { name: "Digital Twin Registry", role: "provider", store: "postgres", kind: "registry" },
+];
+
+const RUN_STEPS: { title: string; code?: boolean }[] = [
+  { title: "Start a cluster in Docker" },
+  { title: "Deploy the Umbrella chart" },
+  { title: "Issue the credentials" },
+  { title: "testlab run", code: true },
+  { title: "Throw it all away" },
+];
+
 const ACTION = `jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -203,6 +223,95 @@ export function ToolboxPage() {
               <p>{item.text}</p>
             </Card>
           ))}
+        </div>
+      </Section>
+
+      <Section
+        eyebrow="Inside it"
+        title="What runs where"
+        lead="The default configuration: two participants, one of them with a Digital Twin Registry. Every box is a Helm release in one kind cluster."
+      >
+        <div className={styles.arch}>
+          <figure className={styles.archFigure}>
+            <div className={styles.archHost}>
+              <span className={styles.archLabel}>GitHub runner or your machine · Docker</span>
+              <div className={styles.archCluster}>
+                <div className={styles.archClusterHead}>
+                  <span className={styles.archClusterLabel}>kind cluster · Kubernetes in Docker</span>
+                  <span className={styles.archIngress}>
+                    <Icon name="network" size={14} /> Ingress on 127.0.0.1
+                  </span>
+                </div>
+                <div className={styles.archUmbrella}>
+                  <span className={styles.archUmbrellaTitle}>
+                    Eclipse Tractus-X Umbrella Helm chart{" "}
+                    <span className={styles.archVersion}>{toolboxPin.umbrellaChart}</span>
+                  </span>
+                  <ul className={styles.archGrid}>
+                    {UMBRELLA_PARTS.map((part) => (
+                      <li
+                        key={`${part.name}-${part.role}`}
+                        className={`${styles.archTile} ${styles[`archTile_${part.kind}`]}`}
+                      >
+                        <strong>{part.name}</strong>
+                        <span className={styles.archRole}>{part.role}</span>
+                        <span className={styles.archStore}>
+                          <span className={part.store === "memory" ? styles.archDot : styles.archSquare} aria-hidden />
+                          {part.store === "memory" ? "in memory" : "own Postgres"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className={styles.archExtras}>
+                  <div className={styles.archExtra}>
+                    <strong>Stand-ins</strong>
+                    <span>echo backend · stub caller · submodel server</span>
+                  </div>
+                  <div className={styles.archExtra}>
+                    <strong>Your application</strong>
+                    <span>the chart and images of your pull request</span>
+                  </div>
+                </div>
+              </div>
+              <div className={styles.archHostRow}>
+                <div className={styles.archExtra}>
+                  <strong>TestLab</strong>
+                  <span>on the host, with a variables file naming every URL</span>
+                </div>
+                <div className={`${styles.archExtra} ${styles.archExtraSolid}`}>
+                  <strong>tx-toolbox or the GitHub Action</strong>
+                  <span>its own kubeconfig, never your context</span>
+                </div>
+              </div>
+            </div>
+            <figcaption className={styles.archLegend}>
+              <span>
+                <span className={styles.archDot} aria-hidden /> in memory: gone with the cluster
+              </span>
+              <span>
+                <span className={styles.archSquare} aria-hidden /> keeps a database
+              </span>
+              <span>Dashed: optional, set in toolbox.yaml</span>
+            </figcaption>
+          </figure>
+          <div className={styles.archSide}>
+            <ol className={styles.archSteps}>
+              {RUN_STEPS.map((step, index) => (
+                <li key={step.title}>
+                  <span className={index === RUN_STEPS.length - 1 ? styles.archStepLast : styles.archStepNumber}>
+                    {index + 1}
+                  </span>
+                  {step.code ? <code>{step.title}</code> : step.title}
+                </li>
+              ))}
+            </ol>
+            <p className={styles.archTime}>About 5 minutes per run</p>
+            <p className={styles.archNote}>
+              Only the registry keeps a database. Everything else lives in memory and is gone with the cluster, so every
+              run starts from the same clean dataspace.
+            </p>
+          </div>
         </div>
       </Section>
 
