@@ -71,7 +71,7 @@ export function defaultConfig(target: Target = "compose", os: HostOs = detectOs(
     releaseId: defaultRelease.id,
     participants: defaultParticipants(),
     standIns: { echo: true, stubCaller: target === "toolbox", submodelServer: target === "toolbox" },
-    testlab: { version: target === "toolbox" ? "1.0.0a24" : "", sut: "", engine: "" },
+    testlab: { version: target === "toolbox" ? "1.0.0a25" : "", sut: "", engine: "" },
     umbrella: { profileId: profile.id, components: [...profile.enables], namespace: "umbrella", registry: "tractusx" },
   };
 }
@@ -101,7 +101,7 @@ export function reduce(config: Config, action: Action): Config {
         ...config,
         target: action.target,
         standIns: { ...config.standIns, stubCaller: toolbox, submodelServer: toolbox },
-        testlab: { ...config.testlab, version: toolbox ? config.testlab.version || "1.0.0a24" : "" },
+        testlab: { ...config.testlab, version: toolbox ? config.testlab.version || "1.0.0a25" : "" },
       };
     }
     case "os":

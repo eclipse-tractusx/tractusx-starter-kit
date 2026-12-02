@@ -228,10 +228,35 @@ def _platform() -> tuple[str, str]:
     return system, arch
 
 
-def _download(url: str) -> bytes:
-    response = httpx.get(url, follow_redirects=True, timeout=300)
-    response.raise_for_status()
-    return response.content
+def _download(url: str, attempts: int = 5) -> bytes:
+    """Fetch ``url``, retrying timeouts, connection errors and 5xx/429 with backoff."""
+    for attempt in range(1, attempts + 1):
+        try:
+            response = httpx.get(url, follow_redirects=True, timeout=httpx.Timeout(300, connect=30))
+            if response.status_code < 500 and response.status_code != 429:
+                response.raise_for_status()
+                return response.content
+            failure = f"HTTP {response.status_code}"
+        except httpx.TransportError as error:
+            failure = f"{type(error).__name__}: {error}"
+        if attempt == attempts:
+            raise ToolboxError(f"Could not download {url} after {attempts} attempts ({failure}).")
+        delay = 2 ** attempt
+        print(f"    download of {url} failed ({failure}); retrying in {delay}s", file=sys.stderr)
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def umbrella_profile(toolbox: Toolbox, ref: str) -> pathlib.Path:
+    """The Umbrella profile values for ``ref``, downloaded once (with retries) into the state folder.
+
+    Handing helm the raw URL makes it fetch the file itself, with no retry, so one slow answer
+    from raw.githubusercontent.com fails the whole render.
+    """
+    path = toolbox.state / f"umbrella-profile-{re.sub(r'[^A-Za-z0-9._-]', '_', ref)}.values.yaml"
+    if not path.is_file():
+        path.write_bytes(_download(PROFILE_URL.format(ref=ref)))
+    return path
 
 
 def _verified(url: str, checksum_url: str) -> bytes:
@@ -486,7 +511,7 @@ def render(toolbox: Toolbox, arguments: argparse.Namespace) -> dict:
 def release_values(toolbox: Toolbox, plan: dict, extra: pathlib.Path | None) -> list[str]:
     out = toolbox.state
     files = [
-        PROFILE_URL.format(ref=plan["versions"]["umbrella_profile_ref"]),
+        str(umbrella_profile(toolbox, plan["versions"]["umbrella_profile_ref"])),
         str(TOOLBOX_DIR / "values" / "umbrella.values.yaml"),
         str(out / "disabled.values.yaml"),
         str(out / "participants.values.yaml"),

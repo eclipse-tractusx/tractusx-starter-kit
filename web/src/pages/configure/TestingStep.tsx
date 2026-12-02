@@ -1,3 +1,4 @@
+import { toolboxPin } from "../../catalog/releases";
 import { testlabRoles, type Action, type Config, type Problems } from "../../model/dataspace";
 import { Callout, Icon, SelectField, Switch, TextField } from "../../ui";
 import styles from "./Configure.module.css";
@@ -49,7 +50,7 @@ export function TestingStep({ config, problems, dispatch }: Props) {
         <Switch
           label="Install TestLab"
           checked={enabled}
-          onChange={(on) => dispatch({ type: "testlab", patch: { version: on ? "1.0.0a24" : "" } })}
+          onChange={(on) => dispatch({ type: "testlab", patch: { version: on ? toolboxPin.testlab : "" } })}
         />
         {enabled && (
           <div className={styles.participantFields}>
@@ -57,8 +58,12 @@ export function TestingStep({ config, problems, dispatch }: Props) {
               label="Version"
               value={config.testlab.version}
               mono
-              hint="tractusx-testlab on PyPI."
-              onChange={(version) => dispatch({ type: "testlab", patch: { version: version.trim() || "1.0.0a24" } })}
+              hint={
+                config.testlab.version === toolboxPin.testlab
+                  ? `tractusx-testlab on PyPI. ${toolboxPin.testlab} runs on the Eclipse Tractus-X SDK ${toolboxPin.sdk}.`
+                  : "tractusx-testlab on PyPI."
+              }
+              onChange={(version) => dispatch({ type: "testlab", patch: { version: version.trim() || toolboxPin.testlab } })}
             />
             <span />
             <SelectField

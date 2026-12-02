@@ -33,4 +33,4 @@ stand-ins:
   submodel-server: false
 
 testlab:
-  version: "1.0.0a24"
+  version: "1.0.0a25"
