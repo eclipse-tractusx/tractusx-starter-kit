@@ -1,0 +1,10 @@
+# Scripts and the files containers read must keep Linux line endings, also when the
+# repository is cloned on Windows (GitHub Desktop, Git for Windows with autocrlf=true):
+# a CRLF shell script fails with "$'\r': command not found" or "bad interpreter".
+*.sh      text eol=lf
+*.py      text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.conf    text eol=lf
+*.json    text eol=lf
+Dockerfile text eol=lf

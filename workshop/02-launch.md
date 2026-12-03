@@ -44,7 +44,9 @@ unzip ~/Downloads/tractusx-dataspace.zip
 ```
 
 > **Windows:** the browser saved the ZIP on the Windows side. From Ubuntu it is under
-> `/mnt/c/Users/<your Windows user>/Downloads/tractusx-dataspace.zip`.
+> `/mnt/c/Users/<your Windows user>/Downloads/tractusx-dataspace.zip`. Unzip it from Ubuntu with
+> this command, not in the Explorer, and do not open the scripts with a Windows editor such as
+> Notepad: saving them there gives them Windows line endings, and bash cannot run them.
 
 `ls` now shows a new folder, `tractusx-dataspace/`, next to `workshop/`:
 
@@ -83,6 +85,17 @@ visible: you will need the DIDs.
 
 > **Port 8080 taken?** `export GATEWAY_PORT=9090` then `./up.sh`. Keep the variable in every
 > terminal you open.
+
+> **`$'\r': command not found` or `bad interpreter`?** The files have Windows line endings (CRLF).
+> Fix them from the repository root, then start again:
+>
+> ```bash
+> cd ~/tractusx-starter-kit && python3 workshop/scripts/fix-line-endings.py
+> ```
+>
+> ```bash
+> cd ~/tractusx-starter-kit/tractusx-dataspace && ./up.sh
+> ```
 
 ## 2.3 Look around while it starts
 

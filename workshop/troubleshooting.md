@@ -31,6 +31,19 @@ python3 ../workshop/scripts/check.py 2
 
 **`./up.sh: Permission denied`**: the ZIP lost the executable bits. `chmod +x *.sh *.py`.
 
+**`$'\r': command not found`**, **`/usr/bin/env: 'bash\r': No such file or directory`** or
+**`bad interpreter`**: the files have Windows line endings (CRLF). That happens when they went
+through Windows: the repository cloned with GitHub Desktop or Git for Windows, the bundle unzipped
+in the Explorer, or a script saved with a Windows editor. One command fixes the repository's
+scripts and the bundle, and makes the scripts executable again:
+
+```bash
+cd ~/tractusx-starter-kit && python3 workshop/scripts/fix-line-endings.py
+```
+
+It is a Python script, so it runs even when its own line endings are broken. Checkpoint 2
+(`check.py 2`) also tells you when the bundle has CRLF files.
+
 **`dependency failed to start: container tractusx-dataspace-<service>-1 is unhealthy`**: a
 known start-up race of the EDC-based runtimes (connectors, IdentityHub, IssuerService): now and
 then one boots "wedged", answering its liveness check but `404` on readiness, forever. Restart
@@ -68,9 +81,19 @@ itself is up; only the credentials are missing. Finish it from the host:
 - **No `up.sh` in the folder, only `up.ps1`**: the configurator chose *Windows* in its **System**
   step, which it does by itself on a Windows browser. Download the bundle again with **Linux or
   macOS** selected (module 2.1, step 2): inside WSL you need the bash scripts.
-- **`$'\r': command not found`** or **`bad interpreter`**: the files have Windows line endings,
-  usually because the repository was cloned from Windows or under `/mnt/c/`. Inside Ubuntu:
-  `git config --global core.autocrlf input`, then clone again under `~/`.
+- **`$'\r': command not found`** or **`bad interpreter`**: the files have Windows line endings
+  (see [Start-up problems](#start-up-problems) for the one-command fix). If the repository was
+  cloned with GitHub Desktop or under `/mnt/c/`, it is better to clone it again inside Ubuntu:
+
+  ```bash
+  git config --global core.autocrlf input
+  ```
+
+  ```bash
+  cd ~ && git clone -b Seventh-Community-Days https://github.com/eclipse-tractusx/tractusx-starter-kit.git
+  ```
+
+  Then unzip the bundle into the new `~/tractusx-starter-kit` again (module 2.1).
 - **`docker: command not found` inside Ubuntu**: Docker Desktop → *Settings → Resources → WSL
   integration* → enable your distribution, then open a new Ubuntu terminal.
 - **Memory too low although Docker Desktop shows more**: WSL 2 caps the VM. Set `memory=8GB` in

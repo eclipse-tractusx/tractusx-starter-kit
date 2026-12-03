@@ -24,6 +24,7 @@ export PROVIDER_DSP="http://provider-dsp.local/api/v1/dsp/2025-1"
 | `docker compose logs -f <service>` | Follow a service's logs |
 | `python3 exchange.py` | A complete exchange provider → consumer |
 | `python3 ../workshop/scripts/check.py [module]` | Your progress / one checkpoint |
+| `python3 ../workshop/scripts/fix-line-endings.py` | Fix `$'\r': command not found` (Windows line endings) |
 
 ## Who is who
 

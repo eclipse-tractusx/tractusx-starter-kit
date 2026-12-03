@@ -61,7 +61,9 @@ the **Ubuntu** terminal, never in PowerShell or CMD.
    ```
 
 > **Important:** clone and work **inside the Linux file system** (`~/...`), not under `/mnt/c/...`: it is
-> much faster, and the scripts keep their permissions and line endings.
+> much faster, and the scripts keep their permissions and line endings. Clone with `git` in the
+> Ubuntu terminal (0.3), **not with GitHub Desktop** or Git for Windows: they turn the line endings
+> into Windows ones, and the scripts stop working.
 
 ## 0.2b macOS
 
@@ -130,6 +132,7 @@ It changes nothing, and ends with `Result: ready for the workshop` or lists what
 | `Docker may use only N GB` | Raise the memory: 0.2a step 3 (Windows) or Docker Desktop's settings (macOS). |
 | `Port 8080 is in use` | See 0.5. |
 | `Permission denied` running the script | `chmod +x workshop/scripts/*.sh` |
+| `$'\r': command not found` or `bad interpreter` | Windows line endings: `python3 workshop/scripts/fix-line-endings.py`, then run the check again. |
 
 ## 0.5 If port 8080 is taken
 

@@ -171,6 +171,27 @@ def identity_credentials(name):
 # Each check returns (passed, message, hint). A module passes when its required checks do;
 # checks marked stretch are bonus.
 
+def crlf_files(folder):
+    """Scripts and configuration with Windows line endings, which break bash and the containers."""
+    found = []
+    for pattern in ("*.sh", "*.py", "*.yaml", "*.conf", "seed/*", "gateway/*"):
+        for path in folder.glob(pattern):
+            if path.is_file() and b"\r\n" in path.read_bytes()[:65536]:
+                found.append(path.name)
+    return sorted(set(found))
+
+
+def bundle_checks():
+    """Checks of the files themselves, shown even when the dataspace is not running."""
+    bundle = find_bundle()
+    if bundle is None:
+        return []
+    bad = crlf_files(bundle)
+    return [(not bad, "The bundle's files have Linux line endings",
+             f"Windows line endings (CRLF) in {', '.join(bad[:4])}. Run: "
+             "python3 ../workshop/scripts/fix-line-endings.py", False)]
+
+
 def module2():
     checks = []
     status, _ = http("GET", f"{GW}/echo/")
@@ -265,10 +286,11 @@ def is_challenge(message):
 
 def run(number, verbose):
     title, function = MODULES[number]
+    checks = bundle_checks() if number == 2 else []
     try:
-        checks = function()
+        checks += function()
     except Unreachable as error:
-        checks = [(False, "The dataspace is reachable", f"{error}. Is it running? Is GATEWAY_PORT right?", False)]
+        checks += [(False, "The dataspace is reachable", f"{error}. Is it running? Is GATEWAY_PORT right?", False)]
     required = [c for c in checks if not is_challenge(c[1])]
     challenges = [c for c in checks if is_challenge(c[1])]
     passed = all(c[0] for c in required)
