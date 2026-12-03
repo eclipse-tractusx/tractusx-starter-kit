@@ -1,3 +1,4 @@
+import type { ApplicationSource } from "../catalog/applications";
 import { defaultRelease } from "../catalog/releases";
 import type { RegistryKind } from "../catalog/registries";
 import { profileById, withRequirements } from "../catalog/umbrella";
@@ -47,6 +48,8 @@ export interface StandIns {
   submodelServer: boolean;
 }
 
+export type TckMode = "tractusx" | "path";
+
 export interface Config {
   target: Target;
   os: HostOs;
@@ -55,6 +58,15 @@ export interface Config {
   participants: Participant[];
   standIns: StandIns;
   testlab: { version: string; sut: string; engine: string };
+  /** The product under test, deployed next to the dataspace (developer toolbox only). Empty id: none. */
+  application: {
+    id: string;
+    source: ApplicationSource;
+    /** Which TCKs the CI workflow runs: every e2eTests path in the repository's .tractusx, or the folder in `tck`. */
+    tckMode: TckMode;
+    /** The folder of the TCK the CI workflow runs when tckMode is "path", as typed. */
+    tck: string;
+  };
   umbrella: { profileId: string; components: string[]; namespace: string; registry: RegistryKind };
 }
 
@@ -81,6 +93,7 @@ export function defaultConfig(target: Target = "compose", os: HostOs = detectOs(
     participants: defaultParticipants(),
     standIns: { echo: true, stubCaller: target === "toolbox", submodelServer: target === "toolbox" },
     testlab: { version: target === "toolbox" ? "1.0.0a25" : "", sut: "", engine: "" },
+    application: { id: "", source: "pull-request", tckMode: "tractusx", tck: "" },
     umbrella: { profileId: profile.id, components: [...profile.enables], namespace: "umbrella", registry: "tractusx" },
   };
 }
@@ -95,6 +108,7 @@ export type Action =
   | { type: "removeParticipant"; uid: string }
   | { type: "standIn"; key: keyof StandIns; value: boolean }
   | { type: "testlab"; patch: Partial<Config["testlab"]> }
+  | { type: "application"; patch: Partial<Config["application"]> }
   | { type: "profile"; profileId: string }
   | { type: "component"; key: string; on: boolean }
   | { type: "namespace"; namespace: string }
@@ -139,6 +153,8 @@ export function reduce(config: Config, action: Action): Config {
       return { ...config, standIns: { ...config.standIns, [action.key]: action.value } };
     case "testlab":
       return { ...config, testlab: { ...config.testlab, ...action.patch } };
+    case "application":
+      return { ...config, application: { ...config.application, ...action.patch } };
     case "profile": {
       const profile = profileById(action.profileId);
       return { ...config, umbrella: { ...config.umbrella, profileId: profile.id, components: [...profile.enables] } };
@@ -235,6 +251,14 @@ export function validate(config: Config): Problems {
     const { sut, engine } = testlabRoles(config);
     if (!sut || !engine) problems.testing.push("TestLab needs two participants with a connector.");
     else if (sut === engine) problems.testing.push("TestLab's system under test and engine must differ.");
+    const tck = tckFolder(config);
+    if (config.application.tckMode === "path" && !tck) {
+      problems.testing.push("Name the TCK folder the workflow runs, from the root of your repository.");
+    } else if (tck && (!/^[\w./ -]+$/.test(tck) || tck.startsWith("/") || tck.split("/").includes(".."))) {
+      problems.testing.push(
+        "Name the TCK folder from the root of your repository, with letters, digits, spaces, '.', '_', '-' and '/' (no '..').",
+      );
+    }
   }
   return problems;
 }
@@ -244,6 +268,12 @@ export function hasProblems(problems: Problems): boolean {
     Object.keys(problems.participants).length > 0 ||
     problems.dataspace.length + problems.testing.length + problems.umbrella.length > 0
   );
+}
+
+/** The TCK folder the CI workflow runs, without a trailing "/" or "/index.yaml"; empty: the ones .tractusx names. */
+export function tckFolder(config: Config): string {
+  if (config.application.tckMode !== "path") return "";
+  return config.application.tck.trim().replace(/\/+$/, "").replace(/\/index\.yaml$/, "");
 }
 
 /** The TestLab roles as the toolbox resolves them: the first two connectors by default. */
@@ -263,7 +293,9 @@ export function memoryEstimate(config: Config): number {
   const light = withDtr.filter((participant) => registryOf(config, participant) === "basyx").length;
   const registries = withDtr.length - light;
   const kubernetes = config.target === "toolbox" ? 1.5 : 0.5;
-  return kubernetes + 1.25 * connectors + 1.5 * registries + 0.3 * light;
+  // memory_wanted() adds 0.25 GB for each application the toolbox deploys.
+  const applications = config.target === "toolbox" && config.application.id ? 0.25 : 0;
+  return kubernetes + 1.25 * connectors + 1.5 * registries + 0.3 * light + applications;
 }
 
 export function umbrellaSelection(config: Config): Set<string> {

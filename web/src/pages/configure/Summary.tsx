@@ -1,3 +1,4 @@
+import { applicationById } from "../../catalog/applications";
 import { releaseById, toolboxPin } from "../../catalog/releases";
 import { targetInfo } from "../../catalog/targets";
 import { profileById } from "../../catalog/umbrella";
@@ -36,6 +37,7 @@ export function Summary({ config, valid }: { config: Config; valid: boolean }) {
     rows.push(["Twin registries", String(registries)]);
     if (config.target === "toolbox") {
       const roles = testlabRoles(config);
+      rows.push(["Application", applicationById(config.application.id)?.name ?? "none"]);
       rows.push(["TestLab", config.testlab.version ? `${config.testlab.version}: ${roles.sut} ← ${roles.engine}` : "not installed"]);
     }
     const memory = config.target === "compose" ? estimateMemory(config) : memoryEstimate(config);

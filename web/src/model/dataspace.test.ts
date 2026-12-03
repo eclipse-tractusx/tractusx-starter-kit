@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultConfig, hasProblems, reduce, testlabRoles, validate } from "./dataspace";
+import { parseHash } from "../router";
+import { defaultConfig, hasProblems, reduce, testlabRoles, validate, memoryEstimate } from "./dataspace";
 
 describe("the dataspace model", () => {
   it("starts valid for every output", () => {
@@ -66,10 +67,26 @@ describe("the dataspace model", () => {
     );
   });
 
+  it("counts the application in the memory estimate, as tx-toolbox up does", () => {
+    const toolbox = defaultConfig("toolbox");
+    const withApplication = reduce(toolbox, { type: "application", patch: { id: "puris" } });
+    expect(memoryEstimate(withApplication) - memoryEstimate(toolbox)).toBeCloseTo(0.25);
+  });
+
   it("brings TestLab and the test stand-ins with the toolbox", () => {
     const next = reduce(defaultConfig("compose"), { type: "target", target: "toolbox" });
     expect(next.testlab.version).toBe("1.0.0a25");
     expect(next.standIns.stubCaller).toBe(true);
     expect(reduce(next, { type: "target", target: "compose" }).testlab.version).toBe("");
+  });
+});
+
+describe("a link to the configurator", () => {
+  it("names the target and the application", () => {
+    expect(parseHash("#/configure?target=toolbox&app=industry-core-hub")).toEqual({
+      page: "configure",
+      target: "toolbox",
+      app: "industry-core-hub",
+    });
   });
 });

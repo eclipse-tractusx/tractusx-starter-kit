@@ -35,7 +35,7 @@ export function App() {
           <ToolboxPage />
         </main>
       )}
-      {route.page === "configure" && <ConfigurePage key={route.target ?? "configure"} target={route.target} />}
+      {route.page === "configure" && <ConfigurePage key={`${route.target ?? "configure"}-${route.app ?? ""}`} target={route.target} app={route.app} />}
       {route.page === "not-found" && (
         <main id="main">
           <NotFoundPage path={route.path} />

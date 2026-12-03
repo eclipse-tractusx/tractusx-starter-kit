@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { applicationById } from "../../catalog/applications";
 import { defaultConfig, detectOs, reduce, type Config, type Target } from "../../model/dataspace";
 
 const KEY = "tx-configurator";
@@ -16,6 +17,10 @@ function withDefaults(saved: Config): Config {
     runIn: saved.runIn === "ci" ? "ci" : "local",
     participants: saved.participants.map((participant) => ({ ...participant, registry: participant.registry ?? "tractusx" })),
     umbrella: { ...saved.umbrella, registry: saved.umbrella.registry ?? "tractusx" },
+    // Before tckMode, a non-empty tck meant "a path".
+    application: saved.application
+      ? { ...saved.application, tckMode: saved.application.tckMode ?? (saved.application.tck ? "path" : "tractusx") }
+      : { id: "", source: "pull-request", tckMode: "tractusx", tck: "" },
   };
 }
 
@@ -33,11 +38,15 @@ function load(target?: string): Config {
   return isTarget(target) ? reduce(base, { type: "target", target }) : base;
 }
 
-export function useConfig(target?: string) {
+export function useConfig(target?: string, app?: string) {
   const [config, dispatch] = useReducer(reduce, target, load);
   useEffect(() => {
     if (isTarget(target)) dispatch({ type: "target", target });
   }, [target]);
+  // A link such as #/configure?target=toolbox&app=industry-core-hub selects the application.
+  useEffect(() => {
+    if (app && applicationById(app)) dispatch({ type: "application", patch: { id: app } });
+  }, [app]);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(config));

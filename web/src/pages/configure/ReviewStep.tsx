@@ -15,7 +15,7 @@ export function ReviewStep({ bundle, disabled }: { bundle: Bundle; disabled: boo
     bundle.shell === "powershell"
       ? `Expand-Archive ${bundle.name}.zip -DestinationPath .; cd ${bundle.name}`
       : `unzip ${bundle.name}.zip && cd ${bundle.name}`;
-  const run = (single ? bundle.run : [unpack, ...bundle.run]).join("\n");
+  const run = [...(single || bundle.unpack === false ? [] : [unpack]), ...bundle.run].join("\n");
   return (
     <div className={styles.stack}>
       <div className={styles.downloadBar}>

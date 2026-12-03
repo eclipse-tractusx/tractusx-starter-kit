@@ -1,6 +1,16 @@
 import { stringify } from "yaml";
+import {
+  applicationById,
+  CI_TAG,
+  imageSettings,
+  imagesOf,
+  releaseChartOf,
+  sourceFor,
+  TRACTUSX_CHARTS,
+  type Application,
+} from "../catalog/applications";
 import { TOOLBOX_INSTALLER, toolboxPin } from "../catalog/releases";
-import { testlabRoles, type Config } from "../model/dataspace";
+import { tckFolder, testlabRoles, type Config } from "../model/dataspace";
 import hostsPs1 from "./assets/hosts.ps1?raw";
 import { crlf, PS_HEADER, psRun } from "./powershell";
 import type { Bundle, GeneratedFile } from "./types";
@@ -24,6 +34,22 @@ export function toolboxYaml(config: Config): string {
       "submodel-server": config.standIns.submodelServer,
     },
   };
+  const application = applicationById(config.application.id);
+  if (application) {
+    if (sourceFor(application, config.application.source) === "release") {
+      document.applications = [{ name: application.id, chart: releaseChartOf(application), repository: TRACTUSX_CHARTS }];
+    } else {
+      const images = imagesOf(application);
+      // The chart from the pull request, with the images the workflow builds from it, loaded into kind.
+      document.applications = [
+        {
+          name: application.id,
+          chart: `./charts/${application.chart}`,
+          ...(images.length ? { images: images.map((image) => `${image.name}:${CI_TAG}`), set: imageSettings(application) } : {}),
+        },
+      ];
+    }
+  }
   if (config.testlab.version) {
     const roles = testlabRoles(config);
     document.testlab = { version: config.testlab.version, sut: roles.sut, engine: roles.engine };
@@ -40,6 +66,37 @@ export function toolboxYaml(config: Config): string {
 ${stringify(document)}`;
 }
 
+/** Keeps TestLab's transcripts (./logs) and traces (./data) after the runner is gone, also when a TCK fails. */
+const KEEP_RESULTS = `      - name: Keep the TCK results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tck-results
+          path: |
+            logs
+            data
+          if-no-files-found: ignore
+`;
+
+/** The application deployed from the pull request, if one is. */
+function fromPullRequest(config: Config): Application | undefined {
+  const application = applicationById(config.application.id);
+  return application && sourceFor(application, config.application.source) === "pull-request" ? application : undefined;
+}
+
+/** The commands that build the application's images from the root of the repository. */
+function buildCommands(application: Application): string[] {
+  return [
+    ...(application.preBuild ? [application.preBuild] : []),
+    ...imagesOf(application).map((image) => `docker build -f ${image.dockerfile} -t ${image.name}:${CI_TAG} ${image.context}`),
+  ];
+}
+
+/** A word for a POSIX shell: as it is when it is safe, otherwise in single quotes. */
+function shellWord(text: string): string {
+  return /^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
 export const WORKFLOW_PATH = ".github/workflows/tractusx-e2e.yml";
 
 /**
@@ -48,8 +105,19 @@ export const WORKFLOW_PATH = ".github/workflows/tractusx-e2e.yml";
  * itself, so the repository needs no toolbox.yaml and no scripts.
  */
 export function toolboxWorkflow(config: Config): string {
-  const roles = testlabRoles(config);
   const withTestlab = Boolean(config.testlab.version);
+  const tck = tckFolder(config);
+  const built = fromPullRequest(config);
+  const buildSteps = built
+    ? [
+        ...(built.preBuild ? [`      - name: Build ${built.id} for its images\n        run: ${built.preBuild}\n`] : []),
+        ...imagesOf(built).map(
+          (image) =>
+            `      - name: Build ${image.name}:${CI_TAG} from this pull request\n` +
+            `        run: docker build -f ${image.dockerfile} -t ${image.name}:${CI_TAG} ${image.context}\n`,
+        ),
+      ].join("")
+    : "";
   const body = toolboxYaml(config)
     .split("\n")
     .map((line) => (line ? `          ${line}` : ""))
@@ -76,7 +144,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Toolbox configuration
+${buildSteps}      - name: Toolbox configuration
         id: config
         run: |
           cat > "$RUNNER_TEMP/toolbox.yaml" <<'TOOLBOX'
@@ -89,9 +157,44 @@ ${body}
           config: \${{ steps.config.outputs.file }}
 ${
   withTestlab
-    ? `      - name: Run a TCK against ${roles.sut}
-        run: testlab run my.tck --config "\${{ steps.toolbox.outputs.variables-file }}"
-`
+    ? tck
+      ? `      - name: ${JSON.stringify(`Run the E2E test in ${tck}`)}
+        env:
+          VARIABLES: \${{ steps.toolbox.outputs.variables-file }}
+          TCK: ${JSON.stringify(tck)}
+        run: testlab run "$TCK/index.yaml" --config "$VARIABLES" --yes
+${KEEP_RESULTS}`
+      : `      - name: Run the E2E tests named in .tractusx
+        env:
+          VARIABLES: \${{ steps.toolbox.outputs.variables-file }}
+        run: |
+          # The TCKs this repository declares under e2eTests in its .tractusx file.
+          if [ ! -f .tractusx ]; then
+            echo "::error::This repository has no .tractusx file: add one that names your tck/e2e folder under e2eTests."
+            exit 1
+          fi
+          if ! listed="$(yq '.e2eTests[].path | select(. != null)' .tractusx)"; then
+            echo "::error::.tractusx could not be read: check that it is valid YAML."
+            exit 1
+          fi
+          paths=()
+          while IFS= read -r path; do
+            if [ -n "$path" ]; then paths+=("$path"); fi
+          done <<< "$listed"
+          if [ "\${#paths[@]}" -eq 0 ]; then
+            echo "::error::.tractusx names no e2eTests: add one with the path of your tck/e2e folder."
+            exit 1
+          fi
+          # Run every TCK, then fail if any did, so the job reports each failure.
+          failed=()
+          for path in "\${paths[@]}"; do
+            if ! testlab run "$path/index.yaml" --config "$VARIABLES" --yes; then
+              echo "::error::The TCK in $path failed."
+              failed+=("$path")
+            fi
+          done
+          if [ "\${#failed[@]}" -gt 0 ]; then exit 1; fi
+${KEEP_RESULTS}`
     : `      - name: Your tests
         run: cat "\${{ steps.toolbox.outputs.participants-file }}"
 `
@@ -123,6 +226,8 @@ export function toolboxBundle(config: Config): Bundle {
   }
   const roles = testlabRoles(config);
   const withTestlab = Boolean(config.testlab.version);
+  const tck = tckFolder(config);
+  const built = fromPullRequest(config);
   const up = `#!/usr/bin/env bash
 # Generated by the Eclipse Tractus-X Starter Kit configurator.
 # SPDX-License-Identifier: Apache-2.0
@@ -143,20 +248,39 @@ fi
   const participants = config.participants
     .map((p) => `| \`${p.name}\` | \`${p.bpn}\` | ${p.connector ? "yes" : "no"} | ${p.connector && p.dtr ? "yes" : "no"} |`)
     .join("\n");
-  const readme = `# Eclipse Tractus-X Developer Toolbox: ${config.participants.length} participants
+  const application = applicationById(config.application.id);
+  const tckRun = `tx-toolbox testlab run ${tck ? shellWord(`${tck}/index.yaml`) : "tck/e2e/index.yaml"}`;
+  const commands = [
+    ...(withTestlab
+      ? [`${tckRun}${tck ? "   # your TCK, with the toolbox's variables" : "   # a TCK your .tractusx names, with the toolbox's variables"}`]
+      : []),
+    "tx-toolbox info     # URLs, DIDs, API keys",
+    "tx-toolbox down     # removes the cluster",
+  ].join("\n");
+  const onYourMachine = built
+    ? `You need Docker with about 6 GB of memory, Python 3.10 or later, and \`curl\`.
 
-A very small Eclipse Tractus-X dataspace for developing and testing on your machine or in
-a GitHub runner: the decentralized-identity profile of Umbrella
-${toolboxPin.umbrellaChart} in a kind cluster, deployed with Helm as in production.
+${
+  buildCommands(built).length
+    ? `\`toolbox.yaml\` deploys \`./charts/${built.chart}\` from your checkout of ${built.repository} with the images built
+from it, so start the toolbox from the root of that checkout. Build the \`:${CI_TAG}\` images there first, as the
+workflow does:
 
-| Participant | BPN | Connector | Digital Twin Registry |
-| --- | --- | --- | --- |
-${participants}
+\`\`\`bash
+${buildCommands(built).join("\n")}
+\`\`\`
 
-${withTestlab ? `TestLab ${config.testlab.version} tests \`${roles.sut}\` and drives \`${roles.engine}\`.\n` : ""}
-${config.os === "windows" ? WINDOWS_SECTION : ""}## On your machine${config.os === "windows" ? ", in WSL 2" : ""}
+Then, with`
+    : `\`toolbox.yaml\` deploys \`./charts/${built.chart}\` from your checkout of ${built.repository} with the images it
+names, so start the toolbox from the root of that checkout. With`
+} \`toolbox.yaml\` copied to \`ci/toolbox.yaml\`:
 
-You need Docker with about 6 GB of memory, Python 3.10 or later, and \`curl\`.
+\`\`\`bash
+curl -fsSL ${INSTALLER} | bash     # once: installs the tx-toolbox command
+tx-toolbox up --config ci/toolbox.yaml
+${commands}
+\`\`\``
+    : `You need Docker with about 6 GB of memory, Python 3.10 or later, and \`curl\`.
 
 \`\`\`bash
 ./up.sh                    # installs tx-toolbox if needed, then: tx-toolbox up --config toolbox.yaml
@@ -172,22 +296,72 @@ tx-toolbox up --config toolbox.yaml
 \`up.sh\` passes its arguments on: \`./up.sh --memory 6g --no-hosts\`. Then:
 
 \`\`\`bash
-tx-toolbox info     # URLs, DIDs, API keys
-tx-toolbox down     # removes the cluster
-\`\`\`
+${commands}
+\`\`\``;
+  const inActions = !withTestlab
+    ? "The workflow starts the dataspace and prints its participants: add your test steps after the toolbox step."
+    : tck
+      ? `The workflow runs the TCK in \`${tck}\`.`
+      : "The workflow runs every TCK your repository names under `e2eTests` in its `.tractusx` file.";
+  const deployed = !application
+    ? ""
+    : built
+      ? `${application.name} is deployed from \`./charts/${built.chart}\` in your checkout${
+          imagesOf(built).length ? `, with ${imagesOf(built).map((image) => `\`${image.name}:${CI_TAG}\``).join(", ")} built from it` : ""
+        }.\n`
+      : `${application.name} is deployed from the released \`${releaseChartOf(application)}\` chart in the Eclipse Tractus-X Helm repository.\n`;
+  const readme = `# Eclipse Tractus-X Developer Toolbox: ${config.participants.length} participants
+
+A very small Eclipse Tractus-X dataspace for developing and testing on your machine or in
+a GitHub runner: the decentralized-identity profile of Umbrella
+${toolboxPin.umbrellaChart} in a kind cluster, deployed with Helm as in production.
+
+| Participant | BPN | Connector | Digital Twin Registry |
+| --- | --- | --- | --- |
+${participants}
+
+${withTestlab ? `TestLab ${config.testlab.version} tests \`${roles.sut}\` and drives \`${roles.engine}\`.\n` : ""}${deployed}${
+  application?.note ? `\n**Known limit:** ${application.note}\n` : ""
+}
+${
+  // up.ps1 starts the toolbox from this folder; a chart from the checkout needs the root of the checkout instead.
+  config.os === "windows"
+    ? built
+      ? "On Windows, run the commands below in WSL 2, with Docker Desktop's WSL integration on for your distribution.\n\n"
+      : WINDOWS_SECTION
+    : ""
+}## On your machine${config.os === "windows" ? ", in WSL 2" : ""}
+
+${onYourMachine}
 
 ## In GitHub Actions
 
 Choose **In GitHub Actions (CI)** in the configurator to get the same dataspace as
-one workflow file. The action and its outputs are in the toolbox documentation:
+one workflow file. ${inActions}
+The action and its outputs are in the toolbox documentation:
 ${STARTER_KIT}/tree/main/developer-toolbox
 `;
 
   const windows = config.os === "windows";
+  const name = "tractusx-developer-toolbox";
+  // A chart from the checkout resolves against the root of the checkout, and its images must be built
+  // first: the commands run there, as the README says, and not in the unpacked folder (on Windows, in WSL 2).
+  const run = built
+    ? [
+        `# ${windows ? "In WSL 2, from" : "From"} the root of your checkout of ${built.repository}, with the ZIP in Downloads:`,
+        `mkdir -p ci && unzip -jo ~/Downloads/${name}.zip ${name}/toolbox.yaml -d ci`,
+        ...buildCommands(built),
+        `curl -fsSL ${INSTALLER} | bash     # once: installs the tx-toolbox command`,
+        "tx-toolbox up --config ci/toolbox.yaml",
+      ]
+    : windows
+      ? [psRun("up.ps1")]
+      : ["./up.sh"];
   return {
-    name: "tractusx-developer-toolbox",
-    run: windows ? [psRun("up.ps1")] : ["./up.sh"],
-    shell: windows ? "powershell" : "bash",
+    name,
+    run,
+    unpack: !built,
+    shell: windows && !built ? "powershell" : "bash",
     files: [
       { path: "README.md", content: readme, language: "markdown", summary: "The dataspace and how to start it." },
       { path: "toolbox.yaml", content: toolboxYaml(config), language: "yaml", summary: "The toolbox configuration: participants, stand-ins, TestLab." },

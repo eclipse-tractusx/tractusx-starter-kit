@@ -5,6 +5,8 @@ export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   title?: string;
+  /** Shown but not offered: say why in `title`. */
+  disabled?: boolean;
 }
 
 interface SegmentedProps<T extends string> {
@@ -28,6 +30,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, h
               type="radio"
               name={name}
               value={option.value}
+              disabled={option.disabled}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
             />
