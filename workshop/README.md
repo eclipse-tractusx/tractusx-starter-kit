@@ -30,7 +30,7 @@ Works on **Linux, macOS and Windows (WSL 2)**.
 
 | # | Module | You will | Time |
 |---|---|---|---|
-| 0 | [Prepare your machine](00-prerequisites.md) | Install the tools, download the images. **Do it before the workshop.** | 15 min, at home |
+| 0 | [Prepare your machine](00-prerequisites.md) | Install the tools and check your machine. **Do it before the workshop.** | 15 min, at home |
 | | Kick-off | Meet the coaches, see what you will build and learn | 5 min |
 | 1 | [The dataspace in 10 minutes](01-concepts.md) | Learn what every container does | 10 min |
 | 2 | [Launch your dataspace](02-launch.md) | Generate the bundle, start it, look around | 20 min |

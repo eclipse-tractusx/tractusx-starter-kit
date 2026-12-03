@@ -1,7 +1,7 @@
 # Module 2 · Launch your dataspace
 
 > **Goal:** a running dataspace with two companies, and knowing how to look inside it.
-> · **Time:** 20 min (+ image download if you skipped module 0) · **You need:** module 0 done.
+> · **Time:** 20 min (+ the first download of the images, about 3 GB) · **You need:** module 0 done.
 
 [← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
 
@@ -10,8 +10,7 @@
 ## 2.1 Get the bundle
 
 The Starter Kit's **configurator** asks a few questions and generates a folder (a *bundle*) with
-everything needed to run a dataspace. If you did module 0 you already have it in
-`tractusx-dataspace/`: skip to 2.2.
+everything needed to run a dataspace.
 
 Open the configurator at <https://eclipse-tractusx.github.io/tractusx-starter-kit/#/configure>.
 It has three steps, and **its defaults are exactly what this workshop uses**: just click through.
@@ -65,8 +64,10 @@ participants in the BPN directory, then issues the credentials. Nothing magic.
 ./up.sh
 ```
 
-The first start takes 2–5 minutes (Java services warming up). It ends by printing the participants
-and the URLs, the output of `./info.sh`. Keep that output visible: you will need the DIDs.
+The first start downloads the images (about 3 GB, so it depends on your network), then takes
+2–5 minutes more while the Java services warm up. Later starts skip the download. It ends by
+printing the participants and the URLs, the output of `./info.sh`. Keep that output visible: you
+will need the DIDs.
 
 > **Port 8080 taken?** `export GATEWAY_PORT=9090` then `./up.sh`. Keep the variable in every
 > terminal you open.

@@ -116,4 +116,4 @@ if [ "$fail" -gt 0 ]; then
   exit 1
 fi
 echo "Result: ready for the workshop (${warn} warning(s))."
-echo "Tip: pull the images now, before the Wi-Fi gets busy: see workshop/00-prerequisites.md"
+echo "Next: module 1, workshop/01-concepts.md"

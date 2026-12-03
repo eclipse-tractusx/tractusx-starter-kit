@@ -1,7 +1,7 @@
 # Module 0 · Prepare your machine
 
-> **Goal:** a machine that can run the dataspace, with the images already downloaded.
-> · **Time:** 15–30 min, **before the workshop** · **You need:** admin rights on your laptop.
+> **Goal:** a machine ready to run the dataspace.
+> **You need:** admin rights on your laptop.
 
 [Workshop home](README.md) · [Module 1 →](01-concepts.md)
 
@@ -121,22 +121,11 @@ Choose another port for the whole workshop and set it in **every terminal** you 
 export GATEWAY_PORT=9090
 ```
 
-## 0.6 Download the images now (≈ 3 GB)
-
-Get the dataspace bundle you will use in module 2, then pull its images. Follow
-[module 2, section 2.1](02-launch.md#21-get-the-bundle) to get the `tractusx-dataspace/` folder, then:
-
-```bash
-cd tractusx-dataspace && docker compose --profile seed pull && cd ..
-```
-
 ---
 
 ## Checkpoint 0
 
 - [ ] `./workshop/scripts/check-prereqs.sh` ends with **ready for the workshop**
-- [ ] `tractusx-dataspace/` exists and contains `up.sh`, `docker-compose.yaml` and `exchange.py`
-- [ ] `docker compose --profile seed pull` finished without errors
 
 ## Summary
 
@@ -144,10 +133,9 @@ In this module:
 
 - Docker, Python, `jq` and the other tools are installed, and `check-prereqs.sh` confirms it.
 - You have the workshop branch of the repository.
-- The dataspace bundle is in `tractusx-dataspace/` and its images are downloaded, so the workshop
-  does not depend on the network.
+- You know what to do if port 8080 is taken on your machine.
 
-**Next, module 1:** what each container of that dataspace does, and how a data exchange flows through them.
+**Next, module 1:** what each container of the dataspace does, and how a data exchange flows through them.
 
 [Workshop home](README.md) · [Module 1 →](01-concepts.md)
 
