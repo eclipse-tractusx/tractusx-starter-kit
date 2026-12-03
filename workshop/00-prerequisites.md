@@ -3,6 +3,11 @@
 > **Goal:** a machine ready to run the dataspace.
 > **You need:** admin rights on your laptop.
 
+> **Heads-up:** if Docker is already installed, this module takes about 15 minutes. If not,
+> installing it takes 10–20 minutes more, and on Windows the WSL installation needs a restart.
+> Start with your system's section (0.2a, 0.2b or 0.2c) right away, and ask a coach if anything
+> blocks you.
+
 [Workshop home](README.md) · [Module 1 →](01-concepts.md)
 
 ---

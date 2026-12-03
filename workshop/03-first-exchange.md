@@ -1,7 +1,7 @@
 # Module 3 · Your first data exchange
 
 > **Goal:** run a complete exchange, then understand every step it took.
-> · **Time:** 15 min · **You need:** module 2 done (dataspace running, `GW` and `KEY` exported).
+> · **Time:** 10 min · **You need:** module 2 done (dataspace running, `GW` and `KEY` exported).
 
 [← Module 2](02-launch.md) · [Workshop home](README.md) · [Module 4 →](04-by-hand.md)
 

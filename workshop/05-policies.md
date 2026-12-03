@@ -1,7 +1,7 @@
 # Module 5 · Policies: who may see what
 
 > **Goal:** offer data to one partner only, and prove that nobody else can even see it.
-> · **Time:** 25 min · **You need:** module 4 (`CTX`, `PROVIDER_DID`, `PROVIDER_DSP` exported).
+> · **Time:** 15 min · **You need:** module 4 (`CTX`, `PROVIDER_DID`, `PROVIDER_DSP` exported).
 
 [← Module 4](04-by-hand.md) · [Workshop home](README.md) · [Bonus →](06-bonus-digital-twins.md)
 

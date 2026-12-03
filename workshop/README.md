@@ -28,15 +28,25 @@ Works on **Linux, macOS and Windows (WSL 2)**.
 
 ## The path (≈ 2 hours)
 
+> **Heads-up: two steps can take longer than the table says**, depending on your laptop and on the
+> network we all share:
+>
+> - **Module 0**, if Docker is not installed yet: installing it takes 10–20 minutes, and on Windows
+>   WSL needs a restart.
+> - **Module 2**, the first start of the dataspace downloads about 3 GB of images.
+>
+> That is expected. Start those steps as soon as you reach them, and ask a coach if something
+> blocks you. Modules 0–4 are the core; if time runs short, module 5 is easy to finish at home.
+
 | # | Module | You will | Time |
 |---|---|---|---|
-| 0 | [Prepare your machine](00-prerequisites.md) | Install the tools and check your machine. **Do it before the workshop.** | 15 min, at home |
 | | Kick-off | Meet the coaches, see what you will build and learn | 5 min |
+| 0 | [Prepare your machine](00-prerequisites.md) | Install the tools and check your machine | 15 min, more if you install Docker |
 | 1 | [The dataspace in 10 minutes](01-concepts.md) | Learn what every container does | 10 min |
-| 2 | [Launch your dataspace](02-launch.md) | Generate the bundle, start it, look around | 20 min |
-| 3 | [Your first data exchange](03-first-exchange.md) | Run an exchange and read every step | 15 min |
-| 4 | [Do it by hand](04-by-hand.md) | Offer your own asset and fetch it with `curl` | 40 min |
-| 5 | [Policies: who may see what](05-policies.md) | Restrict an offer to one partner, and prove it | 25 min |
+| 2 | [Launch your dataspace](02-launch.md) | Download it, start it, look around | 25 min, more on a slow network |
+| 3 | [Your first data exchange](03-first-exchange.md) | Run an exchange and read every step | 10 min |
+| 4 | [Do it by hand](04-by-hand.md) | Offer your own asset and fetch it with `curl` | 35 min |
+| 5 | [Policies: who may see what](05-policies.md) | Restrict an offer to one partner, and prove it | 15 min |
 | | Wrap-up | [What's next](#whats-next), and your feedback | 5 min |
 | Bonus | [Digital twins](06-bonus-digital-twins.md) | Only if you finish early, or at home | 30 min |
 

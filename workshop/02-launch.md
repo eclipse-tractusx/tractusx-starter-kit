@@ -1,7 +1,7 @@
 # Module 2 · Launch your dataspace
 
 > **Goal:** a running dataspace with two companies, and knowing how to look inside it.
-> · **Time:** 20 min (+ the first download of the images, about 3 GB) · **You need:** module 0 done.
+> · **Time:** 25 min, more on a slow network (the first start downloads about 3 GB) · **You need:** module 0 done.
 
 [← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
 
@@ -40,10 +40,30 @@ unzip ~/Downloads/tractusx-dataspace.zip
 Both give you exactly the same files: the website runs the generators in `web/src/generators/`
 in your browser, the script runs them in Node.js.
 
-## 2.2 Look before you start
+## 2.2 Start it now
+
+> **Heads-up: this is the slowest step of the workshop.** The first start downloads about 3 GB of
+> images. With the whole room on the same network it can take 10–20 minutes, and on a Mac with
+> Apple Silicon the start-up is slower too. That is normal: start it now and keep reading while it
+> runs.
 
 ```bash
-cd tractusx-dataspace && ls
+cd tractusx-dataspace && ./up.sh
+```
+
+After the download, the Java services take 2–5 minutes to warm up. Later starts skip the download.
+`up.sh` ends by printing the participants and the URLs, the output of `./info.sh`. Keep that output
+visible: you will need the DIDs.
+
+> **Port 8080 taken?** `export GATEWAY_PORT=9090` then `./up.sh`. Keep the variable in every
+> terminal you open.
+
+## 2.3 Look around while it starts
+
+Open a **second terminal** in the same folder (`tractusx-dataspace/`) and see what you downloaded:
+
+```bash
+ls
 ```
 
 | File | What it is |
@@ -55,22 +75,12 @@ cd tractusx-dataspace && ls
 | `seed/plan.json`, `seed/issue_credentials.py` | Who gets which credentials, and the script that asks the IssuerService for them. |
 | `exchange.py` | A complete data exchange, used in module 3. |
 
-Open `up.sh`. It is short: it creates a signing key, runs `docker compose up`, registers the
-participants in the BPN directory, then issues the credentials. Nothing magic.
+Open `up.sh`, the script that is running in your first terminal. It is short: it creates a signing
+key, runs `docker compose up`, registers the participants in the BPN directory, then issues the
+credentials. Nothing magic.
 
-## 2.3 Start it
-
-```bash
-./up.sh
-```
-
-The first start downloads the images (about 3 GB, so it depends on your network), then takes
-2–5 minutes more while the Java services warm up. Later starts skip the download. It ends by
-printing the participants and the URLs, the output of `./info.sh`. Keep that output visible: you
-will need the DIDs.
-
-> **Port 8080 taken?** `export GATEWAY_PORT=9090` then `./up.sh`. Keep the variable in every
-> terminal you open.
+Still downloading? Read `docker-compose.yaml` and find the services of module 1.2 in it. Go on to
+2.4 once `up.sh` has printed the URLs.
 
 ## 2.4 Set two shortcuts
 

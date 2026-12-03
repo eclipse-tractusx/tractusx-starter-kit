@@ -2,7 +2,7 @@
 
 > **Goal:** offer your own asset as the provider and fetch it as the consumer, one Management API
 > call at a time. This is the base for any application you will build on Tractus-X.
-> · **Time:** 40 min · **You need:** module 3, `jq`, `GW` and `KEY` exported (module 2.4).
+> · **Time:** 35 min · **You need:** module 3, `jq`, `GW` and `KEY` exported (module 2.4).
 
 [← Module 3](03-first-exchange.md) · [Workshop home](README.md) · [Module 5 →](05-policies.md)
 
