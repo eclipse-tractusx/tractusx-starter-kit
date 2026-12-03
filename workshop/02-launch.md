@@ -13,13 +13,18 @@ The Starter Kit's **configurator** asks a few questions and generates a folder (
 everything needed to run a dataspace.
 
 Open the configurator at <https://eclipse-tractusx.github.io/tractusx-starter-kit/#/configure>.
-It has three steps, and **its defaults are exactly what this workshop uses**: just click through.
+It has four steps:
 
 1. **Output:** **Docker Compose** (selected by default). Not *Developer Toolbox* or *Umbrella
    Helm*: those need Kubernetes and are not used in this workshop.
-2. **Participants:** keep `provider` (connector and Eclipse Tractus-X Digital Twin Registry),
-   `consumer` (connector) and the **Sample backend**.
-3. **Download:** click **Download ZIP** (`tractusx-dataspace.zip`).
+2. **System:** **Linux or macOS**, on every laptop, **Windows too**. The site picks *Windows* by
+   itself on a Windows browser, and that option gives PowerShell scripts (`up.ps1`). In this
+   workshop Windows users work inside WSL (Ubuntu, module 0), where the commands are bash, so
+   change it to *Linux or macOS*.
+3. **Participants:** keep the defaults: `provider` (connector and Eclipse Tractus-X Digital Twin
+   Registry), `consumer` (connector) and the **Sample backend**.
+4. **Download:** click **Download ZIP** (`tractusx-dataspace.zip`). Check that the list of files
+   shows `up.sh`; if it shows `up.ps1`, go back to step 2.
 
 Unzip it **in the terminal** (not with Finder or Explorer, which can drop the scripts'
 permissions), from the repository root:
@@ -31,14 +36,7 @@ unzip ~/Downloads/tractusx-dataspace.zip
 > **Windows:** the browser saved the ZIP on the Windows side. From Ubuntu it is under
 > `/mnt/c/Users/<your Windows user>/Downloads/tractusx-dataspace.zip`.
 
-**No browser or no network?** The same bundle, generated from this repository (needs Node.js):
-
-```bash
-./workshop/scripts/generate-bundle.sh
-```
-
-Both give you exactly the same files: the website runs the generators in `web/src/generators/`
-in your browser, the script runs them in Node.js.
+The website runs the generators in `web/src/generators/` in your browser.
 
 ## 2.2 Start it now
 

@@ -65,6 +65,9 @@ itself is up; only the credentials are missing. Finish it from the host:
 ## Windows (WSL 2)
 
 - **Run everything in the Ubuntu terminal**, never in PowerShell or CMD.
+- **No `up.sh` in the folder, only `up.ps1`**: the configurator chose *Windows* in its **System**
+  step, which it does by itself on a Windows browser. Download the bundle again with **Linux or
+  macOS** selected (module 2.1, step 2): inside WSL you need the bash scripts.
 - **`$'\r': command not found`** or **`bad interpreter`**: the files have Windows line endings,
   usually because the repository was cloned from Windows or under `/mnt/c/`. Inside Ubuntu:
   `git config --global core.autocrlf input`, then clone again under `~/`.
