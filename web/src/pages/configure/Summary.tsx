@@ -11,6 +11,7 @@ import styles from "./Configure.module.css";
 export function Summary({ config, valid }: { config: Config; valid: boolean }) {
   const target = targetInfo(config.target);
   const rows: [string, string][] = [];
+  rows.push(["Runs on", config.os === "windows" ? (config.target === "toolbox" ? "Windows (WSL 2)" : "Windows (PowerShell)") : "Linux or macOS (bash)"]);
   if (config.target === "umbrella") {
     const release = releaseById(config.releaseId);
     rows.push(["Release", `${release.label} (umbrella ${release.umbrellaChart})`]);

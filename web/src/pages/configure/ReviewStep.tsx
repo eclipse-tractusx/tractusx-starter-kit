@@ -10,7 +10,11 @@ export function ReviewStep({ bundle, disabled }: { bundle: Bundle; disabled: boo
     () => bundle.files.map((item) => ({ id: item.path, label: item.path, icon: "file" as const })),
     [bundle.files],
   );
-  const run = [`unzip ${bundle.name}.zip && cd ${bundle.name}`, ...bundle.run].join("\n");
+  const unpack =
+    bundle.shell === "powershell"
+      ? `Expand-Archive ${bundle.name}.zip -DestinationPath .; cd ${bundle.name}`
+      : `unzip ${bundle.name}.zip && cd ${bundle.name}`;
+  const run = [unpack, ...bundle.run].join("\n");
   return (
     <div className={styles.stack}>
       <div className={styles.downloadBar}>
@@ -26,7 +30,7 @@ export function ReviewStep({ bundle, disabled }: { bundle: Bundle; disabled: boo
       </div>
       <div>
         <h3 className={styles.subhead}>Run it</h3>
-        <CodeBlock code={run} language="shell" />
+        <CodeBlock code={run} language={bundle.shell === "powershell" ? "powershell" : "shell"} />
       </div>
       <div>
         <h3 className={styles.subhead}>Files</h3>

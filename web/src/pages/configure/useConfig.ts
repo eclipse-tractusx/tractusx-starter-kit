@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { applicationById } from "../../catalog/applications";
-import { defaultConfig, reduce, type Config, type Target } from "../../model/dataspace";
+import { defaultConfig, detectOs, reduce, type Config, type Target } from "../../model/dataspace";
 
 const KEY = "tx-configurator";
 const TARGETS: Target[] = ["compose", "toolbox", "umbrella"];
@@ -13,6 +13,7 @@ function isTarget(value: unknown): value is Target {
 function withDefaults(saved: Config): Config {
   return {
     ...saved,
+    os: saved.os === "windows" || saved.os === "unix" ? saved.os : detectOs(),
     participants: saved.participants.map((participant) => ({ ...participant, registry: participant.registry ?? "tractusx" })),
     umbrella: { ...saved.umbrella, registry: saved.umbrella.registry ?? "tractusx" },
     application: saved.application ?? { id: "", source: "pull-request", tck: "" },

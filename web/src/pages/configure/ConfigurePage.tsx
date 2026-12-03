@@ -13,12 +13,14 @@ import { ReleaseStep } from "./ReleaseStep";
 import { ReviewStep } from "./ReviewStep";
 import { stepIsValid, stepsFor, type StepId } from "./steps";
 import { Summary } from "./Summary";
+import { SystemStep } from "./SystemStep";
 import { TargetStep } from "./TargetStep";
 import { TestingStep } from "./TestingStep";
 import { useConfig } from "./useConfig";
 
 const TITLES: Record<StepId, { title: string; lead: string }> = {
   target: { title: "Choose an output", lead: "All three start from the same Eclipse Tractus-X components. Pick how you want to run them." },
+  system: { title: "Choose your system", lead: "The download's scripts are written for it: bash for Linux and macOS, PowerShell for Windows." },
   release: { title: "Choose a release", lead: "The Umbrella chart version and the profile files come from this release." },
   components: { title: "Choose the components", lead: "Start from a profile, then switch components on or off. What a component needs comes with it." },
   participants: { title: "Set up the participants", lead: "The companies in your dataspace. Two participants with a connector can exchange data." },
@@ -117,6 +119,7 @@ export function ConfigurePage({ target, app }: { target?: string; app?: string }
             <p>{TITLES[step.id].lead}</p>
           </header>
           {step.id === "target" && <TargetStep config={config} dispatch={dispatch} />}
+          {step.id === "system" && <SystemStep config={config} dispatch={dispatch} />}
           {step.id === "release" && <ReleaseStep config={config} dispatch={dispatch} />}
           {step.id === "components" && <ComponentsStep config={config} problems={problems} dispatch={dispatch} />}
           {step.id === "participants" && <ParticipantsStep config={config} problems={problems} dispatch={dispatch} />}

@@ -11,6 +11,19 @@ import { profileById, withRequirements } from "../catalog/umbrella";
 
 export type Target = "compose" | "toolbox" | "umbrella";
 
+/**
+ * The computer the downloaded scripts run on: Linux and macOS get bash scripts,
+ * Windows gets PowerShell (Docker Compose, Umbrella) or WSL 2 (developer toolbox).
+ */
+export type HostOs = "unix" | "windows";
+
+/** The visitor's system, as the browser tells it; Linux and macOS otherwise. */
+export function detectOs(): HostOs {
+  if (typeof navigator === "undefined") return "unix";
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.userAgent;
+  return /windows|win32|win64/i.test(platform) ? "windows" : "unix";
+}
+
 export interface Participant {
   /** A stable key for the UI; never written to a file. */
   uid: string;
@@ -30,6 +43,7 @@ export interface StandIns {
 
 export interface Config {
   target: Target;
+  os: HostOs;
   releaseId: string;
   participants: Participant[];
   standIns: StandIns;
@@ -57,14 +71,15 @@ export function defaultParticipants(): Participant[] {
   ];
 }
 
-export function defaultConfig(target: Target = "compose"): Config {
+export function defaultConfig(target: Target = "compose", os: HostOs = detectOs()): Config {
   const profile = profileById("decentralized-identityhub");
   return {
     target,
+    os,
     releaseId: defaultRelease.id,
     participants: defaultParticipants(),
     standIns: { echo: true, stubCaller: target === "toolbox", submodelServer: target === "toolbox" },
-    testlab: { version: target === "toolbox" ? "1.0.0a24" : "", sut: "", engine: "" },
+    testlab: { version: target === "toolbox" ? "1.0.0a25" : "", sut: "", engine: "" },
     application: { id: "", source: "pull-request", tck: "" },
     umbrella: { profileId: profile.id, components: [...profile.enables], namespace: "umbrella", registry: "tractusx" },
   };
@@ -72,6 +87,7 @@ export function defaultConfig(target: Target = "compose"): Config {
 
 export type Action =
   | { type: "target"; target: Target }
+  | { type: "os"; os: HostOs }
   | { type: "release"; releaseId: string }
   | { type: "participant"; uid: string; patch: Partial<Omit<Participant, "uid">> }
   | { type: "addParticipant" }
@@ -95,9 +111,11 @@ export function reduce(config: Config, action: Action): Config {
         ...config,
         target: action.target,
         standIns: { ...config.standIns, stubCaller: toolbox, submodelServer: toolbox },
-        testlab: { ...config.testlab, version: toolbox ? config.testlab.version || "1.0.0a24" : "" },
+        testlab: { ...config.testlab, version: toolbox ? config.testlab.version || "1.0.0a25" : "" },
       };
     }
+    case "os":
+      return { ...config, os: action.os };
     case "release":
       return { ...config, releaseId: action.releaseId };
     case "participant":
@@ -136,7 +154,7 @@ export function reduce(config: Config, action: Action): Config {
     case "umbrellaRegistry":
       return { ...config, umbrella: { ...config.umbrella, registry: action.registry } };
     case "reset":
-      return defaultConfig(action.target);
+      return defaultConfig(action.target, config.os);
   }
 }
 
