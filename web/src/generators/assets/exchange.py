@@ -43,12 +43,15 @@ print("provider: asset, policies and contract definition in place")
 
 catalog = call("POST", f"{c}/v3/catalog/request", {"@context": CTX, "@type": "CatalogRequest", "counterPartyAddress": DSP,
                "counterPartyId": PROVIDER_DID, "protocol": PROTOCOL,
-               "querySpec": {"filterExpression": [{"operandLeft": "https://w3id.org/edc/v0.0.1/ns/id", "operator": "=", "operandRight": "e2e-asset"}]}})
+               # The management context defines the edc: prefix but no querySpec term (and no @vocab):
+               # a bare "querySpec" is dropped during JSON-LD expansion and the whole catalog comes back.
+               "edc:querySpec": {"filterExpression": [{"operandLeft": "https://w3id.org/edc/v0.0.1/ns/id", "operator": "=", "operandRight": "e2e-asset"}]}})
 datasets = catalog.get("dataset") or catalog.get("dcat:dataset") or []
 datasets = datasets if isinstance(datasets, list) else [datasets]
-if not datasets:
+dataset = next((d for d in datasets if d.get("@id") == "e2e-asset"), None)
+if not dataset:
     sys.exit(f"the catalog has no e2e-asset: {json.dumps(catalog)[:600]}")
-offer = datasets[0].get("hasPolicy") or datasets[0].get("odrl:hasPolicy")
+offer = dataset.get("hasPolicy") or dataset.get("odrl:hasPolicy")
 offer = offer[0] if isinstance(offer, list) else offer
 print(f"consumer: catalog offers e2e-asset ({offer['@id'][:40]}...)")
 offer = {**offer, "assigner": PROVIDER_DID, "target": "e2e-asset"}
