@@ -155,6 +155,15 @@ jobs:
             ./developer-toolbox/toolbox render --config "${bundle}/toolbox.yaml"
             echo "::endgroup::"
           done
+      - name: The CI workflow's own configuration renders with the developer toolbox
+        env:
+          TOOLBOX_HOME: ${{ runner.temp }}/toolbox
+        run: |
+          workflow=samples/ci-toolbox/.github/workflows/tractusx-e2e.yml
+          # The configuration the workflow writes: its heredoc, without the step's indentation.
+          sed -n "/<<'TOOLBOX'/,/^ *TOOLBOX\$/{//!p;}" "${workflow}" | sed 's/^          //' > "${RUNNER_TEMP}/toolbox.yaml"
+          test -s "${RUNNER_TEMP}/toolbox.yaml"
+          ./developer-toolbox/toolbox render --config "${RUNNER_TEMP}/toolbox.yaml"
       - name: Compose bundles are valid
         env:
           TOKEN_SIGNER_PRIVATE_KEY: unused

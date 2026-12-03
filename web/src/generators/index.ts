@@ -5,7 +5,7 @@ import type { Bundle } from "./types";
 import { umbrellaBundle } from "./umbrella";
 
 export type { Bundle, GeneratedFile } from "./types";
-export { downloadBundle, zipBundle } from "./zip";
+export { downloadBundle, downloadName, zipBundle } from "./zip";
 
 export function bundleFor(config: Config): Bundle {
   switch (config.target) {

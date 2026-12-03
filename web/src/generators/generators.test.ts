@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { defaultConfig, reduce, registryOf, validate } from "../model/dataspace";
 import { composeFile, gatewayRoutes, seedPlan } from "./compose";
 import { bundleFor, zipBundle } from "./index";
+import { stepsFor } from "../pages/configure/steps";
 
 describe("the Umbrella output", () => {
   it("writes only the difference to the profile", () => {
@@ -32,6 +33,35 @@ describe("the developer toolbox output", () => {
       "stand-ins": { echo: true, "stub-caller": true, "submodel-server": true },
       testlab: { version: "1.0.0a25", sut: "provider", engine: "consumer" },
     });
+  });
+
+  it("is one GitHub Actions workflow in CI, with the configuration inside it", () => {
+    const local = bundleFor(defaultConfig("toolbox", "windows"));
+    const bundle = bundleFor(reduce(defaultConfig("toolbox", "windows"), { type: "runIn", runIn: "ci" }));
+    expect(bundle.download).toBe("file");
+    expect(bundle.files.map((file) => file.path)).toEqual([".github/workflows/tractusx-e2e.yml"]);
+    const workflow = parse(bundle.files[0].content);
+    const steps = workflow.jobs.e2e.steps as { id?: string; run?: string; uses?: string; with?: Record<string, string> }[];
+    expect(workflow.jobs.e2e["runs-on"]).toBe("ubuntu-latest");
+    const run = steps.find((step) => step.id === "config")!.run!;
+    const embedded = run.slice(run.indexOf("\n") + 1, run.indexOf("\nTOOLBOX"));
+    const expected = local.files.find((file) => file.path === "toolbox.yaml")!.content;
+    expect(parse(embedded)).toEqual(parse(expected));
+    expect(steps.find((step) => step.id === "toolbox")!.with!.config).toBe("${{ steps.config.outputs.file }}");
+  });
+
+  it("leaves the workflow out of the local download", () => {
+    const paths = bundleFor(defaultConfig("toolbox", "unix")).files.map((file) => file.path);
+    expect(paths).not.toContain("e2e.yaml");
+    expect(paths).toEqual(expect.arrayContaining(["toolbox.yaml", "up.sh"]));
+  });
+
+  it("asks for the system only when it runs locally", () => {
+    const local = defaultConfig("toolbox");
+    expect(stepsFor(local).map((step) => step.id)).toEqual(["target", "runIn", "system", "participants", "testing", "review"]);
+    const ci = reduce(local, { type: "runIn", runIn: "ci" });
+    expect(stepsFor(ci).map((step) => step.id)).toEqual(["target", "runIn", "participants", "testing", "review"]);
+    expect(reduce(ci, { type: "reset", target: "toolbox" }).runIn).toBe("ci");
   });
 });
 

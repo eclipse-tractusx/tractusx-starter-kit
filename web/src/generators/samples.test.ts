@@ -26,6 +26,8 @@ function samples(): Record<string, Config> {
     "compose-basyx": reduce(compose, { type: "participant", uid: compose.participants[0].uid, patch: { registry: "basyx" } }),
     "toolbox-default": defaultConfig("toolbox", "unix"),
     "toolbox-three": reduce(defaultConfig("toolbox", "unix"), { type: "addParticipant" }),
+    // The CI workflow: the pages workflow renders the configuration inside it.
+    "ci-toolbox": reduce(reduce(defaultConfig("toolbox", "unix"), { type: "addParticipant" }), { type: "runIn", runIn: "ci" }),
     "umbrella-default": defaultConfig("umbrella", "unix"),
     "umbrella-basyx": reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "data-exchange" }), {
       type: "umbrellaRegistry",
