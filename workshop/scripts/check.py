@@ -147,7 +147,7 @@ def catalog_ids(consumer, provider):
     body = {"@context": CTX, "@type": "CatalogRequest",
             "counterPartyAddress": f"http://{provider}-dsp.local/api/v1/dsp/{DSP_VERSION}",
             "counterPartyId": did(provider), "protocol": f"dataspace-protocol-http:{DSP_VERSION}",
-            "querySpec": {"limit": 1000}}
+            "edc:querySpec": {"limit": 1000}}
     status, catalog = mgmt(consumer, "POST", "/v3/catalog/request", body)
     if status != 200 or not isinstance(catalog, dict):
         return None

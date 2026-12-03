@@ -145,10 +145,19 @@ jq -n --arg did "$PROVIDER_DID" --arg dsp "$PROVIDER_DSP" --argjson ctx "$CTX" '
   "@context": $ctx, "@type": "CatalogRequest",
   counterPartyAddress: $dsp, counterPartyId: $did,
   protocol: "dataspace-protocol-http:2025-1",
-  querySpec: { filterExpression: [ { operandLeft: "https://w3id.org/edc/v0.0.1/ns/id", operator: "=", operandRight: "my-first-asset" } ] }
+  "edc:querySpec": { filterExpression: [ { operandLeft: "https://w3id.org/edc/v0.0.1/ns/id", operator: "=", operandRight: "my-first-asset" } ] }
 }' | curl -s -X POST "$GW/consumer/management/v3/catalog/request" \
   -H "x-api-key: $KEY" -H "Content-Type: application/json" -d @- > catalog.json
 ```
+
+The filter asks the provider for `my-first-asset` only.
+
+> **Why `"edc:querySpec"` and not just `querySpec`?** The body is JSON-LD: every key must be
+> defined in the `@context`. `$CTX` defines `filterExpression`, `operandLeft` and the others, but
+> not `querySpec`, and a JSON-LD processor **silently drops** keys it does not know. With plain
+> `querySpec` the connector never sees the filter and returns the whole catalog, with no error.
+> The `edc:` prefix, which the context does define, gives the key its full name. When a filter
+> "does nothing", check this first.
 
 ```bash
 jq '[.dataset] | flatten | .[0] | {id: .["@id"], offers: [.hasPolicy] | flatten | map(.["@id"])}' catalog.json
@@ -278,7 +287,8 @@ Offer a second asset, `parts-list`, whose data lives at `http://echo/parts`, and
 consumer. No new commands to learn: reuse what you did, changing IDs.
 
 Rules: give it **its own** contract definition (`parts-contract`) that reuses your two policies,
-and negotiate the offer of `parts-contract`, not the one from `e2e-contract`.
+and negotiate the offer of `parts-contract`, not the one from `e2e-contract`. In the catalog
+request, change the filter's `operandRight` to `parts-list`.
 
 ```bash
 python3 ../workshop/scripts/check.py 4

@@ -131,6 +131,11 @@ itself is up; only the credentials are missing. Finish it from the host:
 4. Is `counterPartyAddress` the provider's **DSP** address seen from *inside* the network:
    `http://provider-dsp.local/api/v1/dsp/2025-1`, not `localhost`?
 
+**The catalog ignores your filter** (you filter on one asset ID and get every asset): the key is
+`querySpec` instead of `"edc:querySpec"`. The `$CTX` context does not define `querySpec`, so it is
+dropped without an error (see [module 4.5](04-by-hand.md#45-read-the-catalog-consumer)). The same
+goes for any other key the context does not know.
+
 **Negotiation `TERMINATED`**: read `errorDetail`. Usually the policy sent is not exactly the offered
 one. Send the `hasPolicy` object from the catalog unchanged, adding only `assigner` (provider DID)
 and `target` (asset ID).
