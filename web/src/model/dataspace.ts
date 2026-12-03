@@ -17,6 +17,13 @@ export type Target = "compose" | "toolbox" | "umbrella";
  */
 export type HostOs = "unix" | "windows";
 
+/**
+ * Where the developer toolbox runs: "local" downloads the scripts that start it
+ * on your machine (so the system matters); "ci" downloads one GitHub Actions
+ * workflow, whose runner is always Linux.
+ */
+export type RunIn = "local" | "ci";
+
 /** The visitor's system, as the browser tells it; Linux and macOS otherwise. */
 export function detectOs(): HostOs {
   if (typeof navigator === "undefined") return "unix";
@@ -46,6 +53,7 @@ export type TckMode = "tractusx" | "path";
 export interface Config {
   target: Target;
   os: HostOs;
+  runIn: RunIn;
   releaseId: string;
   participants: Participant[];
   standIns: StandIns;
@@ -75,11 +83,12 @@ export function defaultParticipants(): Participant[] {
   ];
 }
 
-export function defaultConfig(target: Target = "compose", os: HostOs = detectOs()): Config {
+export function defaultConfig(target: Target = "compose", os: HostOs = detectOs(), runIn: RunIn = "local"): Config {
   const profile = profileById("decentralized-identityhub");
   return {
     target,
     os,
+    runIn,
     releaseId: defaultRelease.id,
     participants: defaultParticipants(),
     standIns: { echo: true, stubCaller: target === "toolbox", submodelServer: target === "toolbox" },
@@ -92,6 +101,7 @@ export function defaultConfig(target: Target = "compose", os: HostOs = detectOs(
 export type Action =
   | { type: "target"; target: Target }
   | { type: "os"; os: HostOs }
+  | { type: "runIn"; runIn: RunIn }
   | { type: "release"; releaseId: string }
   | { type: "participant"; uid: string; patch: Partial<Omit<Participant, "uid">> }
   | { type: "addParticipant" }
@@ -120,6 +130,8 @@ export function reduce(config: Config, action: Action): Config {
     }
     case "os":
       return { ...config, os: action.os };
+    case "runIn":
+      return { ...config, runIn: action.runIn };
     case "release":
       return { ...config, releaseId: action.releaseId };
     case "participant":
@@ -158,7 +170,7 @@ export function reduce(config: Config, action: Action): Config {
     case "umbrellaRegistry":
       return { ...config, umbrella: { ...config.umbrella, registry: action.registry } };
     case "reset":
-      return defaultConfig(action.target, config.os);
+      return defaultConfig(action.target, config.os, config.runIn);
   }
 }
 

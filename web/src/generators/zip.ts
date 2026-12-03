@@ -17,12 +17,20 @@ export function zipBundle(bundle: Bundle): Uint8Array {
   return zipSync(entries, { level: 6, mtime: new Date("2026-01-01T00:00:00Z") });
 }
 
+/** The name the download is saved as: the ZIP, or the one file itself. */
+export function downloadName(bundle: Bundle): string {
+  return bundle.download === "file" ? bundle.files[0].path.split("/").pop()! : `${bundle.name}.zip`;
+}
+
 export function downloadBundle(bundle: Bundle): void {
-  const bytes = zipBundle(bundle);
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
+  const blob =
+    bundle.download === "file"
+      ? new Blob([bundle.files[0].content], { type: "text/yaml" })
+      : new Blob([zipBundle(bundle) as BlobPart], { type: "application/zip" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${bundle.name}.zip`;
+  link.download = downloadName(bundle);
   document.body.append(link);
   link.click();
   link.remove();

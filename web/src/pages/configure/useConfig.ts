@@ -14,6 +14,7 @@ function withDefaults(saved: Config): Config {
   return {
     ...saved,
     os: saved.os === "windows" || saved.os === "unix" ? saved.os : detectOs(),
+    runIn: saved.runIn === "ci" ? "ci" : "local",
     participants: saved.participants.map((participant) => ({ ...participant, registry: participant.registry ?? "tractusx" })),
     umbrella: { ...saved.umbrella, registry: saved.umbrella.registry ?? "tractusx" },
     // Before tckMode, a non-empty tck meant "a path".

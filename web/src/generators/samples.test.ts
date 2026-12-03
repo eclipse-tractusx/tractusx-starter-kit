@@ -34,6 +34,8 @@ function samples(): Record<string, Config> {
       type: "application",
       patch: { id: "puris", source: "release" },
     }),
+    // The CI workflow: the pages workflow renders the configuration inside it.
+    "ci-toolbox": reduce(reduce(defaultConfig("toolbox", "unix"), { type: "addParticipant" }), { type: "runIn", runIn: "ci" }),
     "umbrella-default": defaultConfig("umbrella", "unix"),
     "umbrella-basyx": reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "data-exchange" }), {
       type: "umbrellaRegistry",

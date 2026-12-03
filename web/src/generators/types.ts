@@ -23,4 +23,6 @@ export interface Bundle {
   unpack?: boolean;
   /** The shell those commands are typed in. */
   shell: "bash" | "powershell";
+  /** "file": the bundle is one file, downloaded as itself rather than in a ZIP. */
+  download?: "zip" | "file";
 }

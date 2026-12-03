@@ -11,7 +11,17 @@ import styles from "./Configure.module.css";
 export function Summary({ config, valid }: { config: Config; valid: boolean }) {
   const target = targetInfo(config.target);
   const rows: [string, string][] = [];
-  rows.push(["Runs on", config.os === "windows" ? (config.target === "toolbox" ? "Windows (WSL 2)" : "Windows (PowerShell)") : "Linux or macOS (bash)"]);
+  const ci = config.target === "toolbox" && config.runIn === "ci";
+  rows.push([
+    "Runs on",
+    ci
+      ? "GitHub Actions (ubuntu-latest)"
+      : config.os === "windows"
+        ? config.target === "toolbox"
+          ? "Windows (WSL 2)"
+          : "Windows (PowerShell)"
+        : "Linux or macOS (bash)",
+  ]);
   if (config.target === "umbrella") {
     const release = releaseById(config.releaseId);
     rows.push(["Release", `${release.label} (umbrella ${release.umbrellaChart})`]);
@@ -31,7 +41,7 @@ export function Summary({ config, valid }: { config: Config; valid: boolean }) {
       rows.push(["TestLab", config.testlab.version ? `${config.testlab.version}: ${roles.sut} ← ${roles.engine}` : "not installed"]);
     }
     const memory = config.target === "compose" ? estimateMemory(config) : memoryEstimate(config);
-    rows.push(["Memory", `about ${memory.toFixed(1).replace(/\.0$/, "")} GB`]);
+    if (!ci) rows.push(["Memory", `about ${memory.toFixed(1).replace(/\.0$/, "")} GB`]);
   }
   return (
     <aside className={styles.summary} aria-label="Summary">

@@ -11,6 +11,7 @@ import styles from "./Configure.module.css";
 import { ParticipantsStep } from "./ParticipantsStep";
 import { ReleaseStep } from "./ReleaseStep";
 import { ReviewStep } from "./ReviewStep";
+import { RunInStep } from "./RunInStep";
 import { stepIsValid, stepsFor, type StepId } from "./steps";
 import { Summary } from "./Summary";
 import { SystemStep } from "./SystemStep";
@@ -20,6 +21,7 @@ import { useConfig } from "./useConfig";
 
 const TITLES: Record<StepId, { title: string; lead: string }> = {
   target: { title: "Choose an output", lead: "All three start from the same Eclipse Tractus-X components. Pick how you want to run them." },
+  runIn: { title: "Where does it run?", lead: "On your machine you get the tx-toolbox scripts; in CI you get one GitHub Actions workflow." },
   system: { title: "Choose your system", lead: "The download's scripts are written for it: bash for Linux and macOS, PowerShell for Windows." },
   release: { title: "Choose a release", lead: "The Umbrella chart version and the profile files come from this release." },
   components: { title: "Choose the components", lead: "Start from a profile, then switch components on or off. What a component needs comes with it." },
@@ -119,6 +121,7 @@ export function ConfigurePage({ target, app }: { target?: string; app?: string }
             <p>{TITLES[step.id].lead}</p>
           </header>
           {step.id === "target" && <TargetStep config={config} dispatch={dispatch} />}
+          {step.id === "runIn" && <RunInStep config={config} dispatch={dispatch} />}
           {step.id === "system" && <SystemStep config={config} dispatch={dispatch} />}
           {step.id === "release" && <ReleaseStep config={config} dispatch={dispatch} />}
           {step.id === "components" && <ComponentsStep config={config} problems={problems} dispatch={dispatch} />}

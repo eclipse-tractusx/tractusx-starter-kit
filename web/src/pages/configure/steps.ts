@@ -2,6 +2,7 @@ import type { Config, Problems } from "../../model/dataspace";
 
 export type StepId =
   | "target"
+  | "runIn"
   | "system"
   | "release"
   | "components"
@@ -26,9 +27,11 @@ export function stepsFor(config: Config): StepDef[] {
         { id: "review", label: "Download" },
       ];
     case "toolbox":
+      // The system only matters on your machine: a GitHub runner is always Linux.
       return [
         { id: "target", label: "Output" },
-        { id: "system", label: "System" },
+        { id: "runIn", label: "Run in" },
+        ...(config.runIn === "local" ? [{ id: "system" as const, label: "System" }] : []),
         { id: "participants", label: "Participants" },
         { id: "application", label: "Application" },
         { id: "testing", label: "Testing" },
