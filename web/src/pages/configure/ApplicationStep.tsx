@@ -1,5 +1,14 @@
 import { useId, useState } from "react";
-import { APPLICATIONS, applicationById, type Application } from "../../catalog/applications";
+import {
+  APPLICATIONS,
+  applicationById,
+  CI_TAG,
+  imagesOf,
+  releaseChartOf,
+  sourceFor,
+  sourcesOf,
+  type Application,
+} from "../../catalog/applications";
 import type { Action, Config } from "../../model/dataspace";
 import { Button, Icon, OptionCard, OptionGroup, Segmented } from "../../ui";
 import styles from "./Configure.module.css";
@@ -33,6 +42,14 @@ export function ApplicationStep({ config, dispatch }: Props) {
   const results = APPLICATIONS.filter((application) => matches(application, words));
   const showNone = words.length === 0 || words.every((word) => "none only the dataspace".includes(word));
   const selected = applicationById(config.application.id);
+  const source = selected ? sourceFor(selected, config.application.source) : config.application.source;
+  const sources = selected ? sourcesOf(selected) : [];
+  const images = selected ? imagesOf(selected) : [];
+  const tests = !config.testlab.version
+    ? "TestLab is off: the workflow starts the dataspace and leaves the tests to you."
+    : config.application.tck
+      ? `The workflow runs the TCK in ${config.application.tck}.`
+      : null;
   const select = (id: string) => dispatch({ type: "application", patch: { id } });
 
   return (
@@ -106,21 +123,41 @@ export function ApplicationStep({ config, dispatch }: Props) {
           </h3>
           <Segmented
             label="Chart"
-            value={config.application.source}
+            value={source}
             options={[
-              { value: "pull-request", label: "From the pull request" },
-              { value: "release", label: "Released" },
+              {
+                value: "pull-request",
+                label: "From the pull request",
+                disabled: !sources.includes("pull-request"),
+                title: sources.includes("pull-request")
+                  ? undefined
+                  : `${selected.repository} holds only the chart: its images are built in other repositories.`,
+              },
+              {
+                value: "release",
+                label: "Released",
+                disabled: !sources.includes("release"),
+                title: sources.includes("release") ? undefined : "Not in the Eclipse Tractus-X Helm repository.",
+              },
             ]}
             hint={
-              config.application.source === "release"
-                ? `${selected.chart} from the Eclipse Tractus-X Helm repository.`
-                : `./charts/${selected.chart} in your checkout of ${selected.repository}.`
+              source === "release"
+                ? `${releaseChartOf(selected)} from the Eclipse Tractus-X Helm repository.${
+                    sources.includes("pull-request") ? "" : ` ${selected.repository} holds only the chart: its images are built in other repositories.`
+                  }`
+                : `./charts/${selected.chart} in your checkout of ${selected.repository}, with ${images
+                    .map((image) => `${image.name}:${CI_TAG}`)
+                    .join(", ")} built from it.${sources.includes("release") ? "" : " It has no released chart."}`
             }
             onChange={(source) => dispatch({ type: "application", patch: { source } })}
           />
           <p className={styles.switchHint}>
-            The workflow runs every TCK your repository names under <code>e2eTests</code> in its <code>.tractusx</code>{" "}
-            file.
+            {tests ?? (
+              <>
+                The workflow runs every TCK your repository names under <code>e2eTests</code> in its <code>.tractusx</code>{" "}
+                file.
+              </>
+            )}
           </p>
         </div>
       )}

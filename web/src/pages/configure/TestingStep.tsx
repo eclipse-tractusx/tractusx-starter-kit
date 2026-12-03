@@ -84,7 +84,7 @@ export function TestingStep({ config, problems, dispatch }: Props) {
                   ]}
                   hint={
                     config.application.tck
-                      ? "On your machine you name it yourself: tx-toolbox testlab run <path>/index.yaml."
+                      ? `The workflow runs ${config.application.tck}/index.yaml; on your machine: tx-toolbox testlab run ${config.application.tck}/index.yaml.`
                       : "Every e2eTests path in your repository's .tractusx file. On your machine: tx-toolbox testlab run <path>/index.yaml."
                   }
                   onChange={(mode) => dispatch({ type: "application", patch: { tck: mode === "path" ? "tck/e2e" : "" } })}

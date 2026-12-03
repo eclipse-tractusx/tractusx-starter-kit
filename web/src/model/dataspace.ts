@@ -217,6 +217,12 @@ export function validate(config: Config): Problems {
     const { sut, engine } = testlabRoles(config);
     if (!sut || !engine) problems.testing.push("TestLab needs two participants with a connector.");
     else if (sut === engine) problems.testing.push("TestLab's system under test and engine must differ.");
+    const tck = config.application.tck.trim();
+    if (tck && (!/^[\w./ -]+$/.test(tck) || tck.startsWith("/") || tck.split("/").includes(".."))) {
+      problems.testing.push(
+        "Name the TCK folder from the root of your repository, with letters, digits, spaces, '.', '_', '-' and '/' (no '..').",
+      );
+    }
   }
   return problems;
 }
