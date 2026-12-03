@@ -5,6 +5,7 @@
 ## Every terminal
 
 ```bash
+cd ~/tractusx-starter-kit/tractusx-dataspace
 export GW="http://localhost:${GATEWAY_PORT:-8080}"
 export KEY=password
 export CTX='["https://w3id.org/catenax/2025/9/policy/context.jsonld","https://w3id.org/edc/connector/management/v0.0.1"]'
@@ -12,7 +13,7 @@ export PROVIDER_DID="did:web:provider.local:identityhub:BPNL000000000001"
 export PROVIDER_DSP="http://provider-dsp.local/api/v1/dsp/2025-1"
 ```
 
-## The dataspace (inside `tractusx-dataspace/`)
+## The dataspace (inside `~/tractusx-starter-kit/tractusx-dataspace`)
 
 | Command | Does |
 |---|---|

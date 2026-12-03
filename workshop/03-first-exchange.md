@@ -2,6 +2,7 @@
 
 > **Goal:** run a complete exchange, then understand every step it took.
 > · **Time:** 10 min · **You need:** module 2 done (dataspace running, `GW` and `KEY` exported).
+> · **Where:** every command runs in `~/tractusx-starter-kit/tractusx-dataspace`.
 
 [← Module 2](02-launch.md) · [Workshop home](README.md) · [Module 4 →](04-by-hand.md)
 
@@ -9,8 +10,14 @@
 
 ## 3.1 Run it
 
-From now on, every command runs **inside `tractusx-dataspace/`** (where module 2 left you), unless a
-step says otherwise. The checker is one level up: `../workshop/scripts/check.py`.
+Every command runs **inside `~/tractusx-starter-kit/tractusx-dataspace`**, where module 2 left
+you. If you opened a new terminal, go there first:
+
+```bash
+cd ~/tractusx-starter-kit/tractusx-dataspace
+```
+
+The checker is one level up, in the repository: `../workshop/scripts/check.py`.
 
 ```bash
 python3 exchange.py
@@ -85,7 +92,7 @@ negotiation exists on **both** sides, with `type: CONSUMER` on one and `type: PR
 
 ## 3.4 Watch it live
 
-Open a second terminal, inside `tractusx-dataspace/`:
+Open a second terminal and go to the dataspace (`cd ~/tractusx-starter-kit/tractusx-dataspace`):
 
 ```bash
 docker compose logs -f provider-controlplane consumer-controlplane

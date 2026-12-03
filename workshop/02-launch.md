@@ -2,6 +2,7 @@
 
 > **Goal:** a running dataspace with two companies, and knowing how to look inside it.
 > · **Time:** 25 min, more on a slow network (the first start downloads about 3 GB) · **You need:** module 0 done.
+> · **Where:** starts in the repository root, `~/tractusx-starter-kit`; ends inside `tractusx-dataspace/`.
 
 [← Module 1](01-concepts.md) · [Workshop home](README.md) · [Module 3 →](03-first-exchange.md)
 
@@ -26,8 +27,17 @@ It has four steps:
 4. **Download:** click **Download ZIP** (`tractusx-dataspace.zip`). Check that the list of files
    shows `up.sh`; if it shows `up.ps1`, go back to step 2.
 
-Unzip it **in the terminal** (not with Finder or Explorer, which can drop the scripts'
-permissions), from the repository root:
+Unzip it **inside the repository you cloned in module 0**, next to the `workshop/` folder: the
+guide and the checker look for it there. Do it **in the terminal** (not with Finder or Explorer,
+which can drop the scripts' permissions).
+
+Go to the repository root:
+
+```bash
+cd ~/tractusx-starter-kit
+```
+
+Unzip the bundle there:
 
 ```bash
 unzip ~/Downloads/tractusx-dataspace.zip
@@ -35,6 +45,14 @@ unzip ~/Downloads/tractusx-dataspace.zip
 
 > **Windows:** the browser saved the ZIP on the Windows side. From Ubuntu it is under
 > `/mnt/c/Users/<your Windows user>/Downloads/tractusx-dataspace.zip`.
+
+`ls` now shows a new folder, `tractusx-dataspace/`, next to `workshop/`:
+
+```text
+~/tractusx-starter-kit/            the repository (module 0)
+├── workshop/                      this guide, and the checker in workshop/scripts/
+└── tractusx-dataspace/            your dataspace (the bundle you just unzipped)
+```
 
 The website runs the generators in `web/src/generators/` in your browser.
 
@@ -45,9 +63,19 @@ The website runs the generators in `web/src/generators/` in your browser.
 > Apple Silicon the start-up is slower too. That is normal: start it now and keep reading while it
 > runs.
 
+Go into the bundle and start it:
+
 ```bash
-cd tractusx-dataspace && ./up.sh
+cd ~/tractusx-starter-kit/tractusx-dataspace
 ```
+
+```bash
+./up.sh
+```
+
+**From here to the end of the workshop, you work inside `~/tractusx-starter-kit/tractusx-dataspace/`.**
+That is why the checker is called as `../workshop/scripts/check.py`: one level up, in the
+repository.
 
 After the download, the Java services take 2–5 minutes to warm up. Later starts skip the download.
 `up.sh` ends by printing the participants and the URLs, the output of `./info.sh`. Keep that output
@@ -58,7 +86,14 @@ visible: you will need the DIDs.
 
 ## 2.3 Look around while it starts
 
-Open a **second terminal** in the same folder (`tractusx-dataspace/`) and see what you downloaded:
+Open a **second terminal** (on Windows, a second Ubuntu terminal). A new terminal starts in your
+home folder, so go to the dataspace first:
+
+```bash
+cd ~/tractusx-starter-kit/tractusx-dataspace
+```
+
+See what you downloaded:
 
 ```bash
 ls

@@ -95,13 +95,26 @@ the **Ubuntu** terminal, never in PowerShell or CMD.
 
 ## 0.3 Get the repository
 
+Clone it in your home folder, so that everyone has it in the same place, `~/tractusx-starter-kit`.
+The whole guide uses that path.
+
+```bash
+cd ~
+```
+
 ```bash
 git clone -b Seventh-Community-Days https://github.com/eclipse-tractusx/tractusx-starter-kit.git
 ```
 
 ```bash
-cd tractusx-starter-kit
+cd ~/tractusx-starter-kit
 ```
+
+You are now in the **repository root**. The next command, and the download in module 2, run from
+here.
+
+> Already cloned it somewhere else? That works too: wherever the guide says `~/tractusx-starter-kit`,
+> use your path instead.
 
 ## 0.4 Run the check
 

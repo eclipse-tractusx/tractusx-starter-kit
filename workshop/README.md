@@ -13,6 +13,17 @@ Works on **Linux, macOS and Windows (WSL 2)**.
 ## How it works
 
 - **At your own pace.** Read, run, check. Facilitators help when you are stuck; they do not set the pace.
+- **Where things are.** You clone the repository in your home folder (module 0) and unzip the
+  dataspace inside it (module 2):
+
+  ```text
+  ~/tractusx-starter-kit/            the repository
+  ├── workshop/                      this guide, and the checker in workshop/scripts/
+  └── tractusx-dataspace/            your dataspace: from module 2 on, you work here
+  ```
+
+  Each module says at the top where its commands run. A new terminal starts in your home folder:
+  `cd ~/tractusx-starter-kit/tractusx-dataspace` first.
 - **Checkpoints.** At the end of a module, run the checker from inside your dataspace folder:
 
   ```bash

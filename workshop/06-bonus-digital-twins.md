@@ -4,6 +4,7 @@
 > find the twin as the consumer, seeing only what you are entitled to.
 > · **Time:** 30 min · **Only if you finished module 5 early, or at home.** · **You need:** module 4 (`CTX`, `PROVIDER_DID`, `PROVIDER_DSP`, the
 > policies `my-access-policy` and `my-usage-policy`).
+> · **Where:** every command runs in `~/tractusx-starter-kit/tractusx-dataspace`.
 
 [← Module 5](05-policies.md) · [Workshop home](README.md)
 

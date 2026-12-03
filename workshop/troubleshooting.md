@@ -8,7 +8,7 @@ First ask: **which component is answering?** Most errors tell you, if you read t
 
 ## The 60-second health check
 
-From inside `tractusx-dataspace/`:
+From inside `~/tractusx-starter-kit/tractusx-dataspace`:
 
 ```bash
 docker compose ps -a
