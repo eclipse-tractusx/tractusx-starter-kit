@@ -230,12 +230,24 @@ describe("the application under test", () => {
     expect(parse(file(sde, "toolbox.yaml")).applications[0].chart).toBe("sde");
   });
 
-  it("deploys a chart-only repository from its release, and an unreleased one from the pull request", () => {
+  it("deploys a chart-only repository's chart from the checkout with the images it names, and an unreleased one from the pull request", () => {
     const portal = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: "portal", source: "pull-request" } });
-    expect(parse(file(portal, "toolbox.yaml")).applications).toEqual([
-      { name: "portal", chart: "portal", repository: "https://eclipse-tractusx.github.io/charts/dev" },
-    ]);
+    expect(parse(file(portal, "toolbox.yaml")).applications).toEqual([{ name: "portal", chart: "./charts/portal" }]);
     expect(file(portal, "e2e.yaml")).not.toContain("docker build");
+    const readme = file(portal, "README.md");
+    expect(readme).not.toContain("docker build");
+    expect(readme).not.toContain("```bash\n\n```");
+    expect(readme).toContain("tx-toolbox up --config ci/toolbox.yaml");
+    const sde = reduce(portal, { type: "application", patch: { id: "managed-simple-data-exchanger" } });
+    expect(parse(file(sde, "toolbox.yaml")).applications).toEqual([
+      { name: "managed-simple-data-exchanger", chart: "./charts/simpledataexchanger" },
+    ]);
+    const released = reduce(portal, { type: "application", patch: { source: "release" } });
+    expect(parse(file(released, "toolbox.yaml")).applications[0]).toEqual({
+      name: "portal",
+      chart: "portal",
+      repository: "https://eclipse-tractusx.github.io/charts/dev",
+    });
 
     const mgm = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: "dataspace-mgm", source: "release" } });
     expect(parse(file(mgm, "toolbox.yaml")).applications[0]).toMatchObject({
@@ -248,8 +260,9 @@ describe("the application under test", () => {
     for (const application of APPLICATIONS) {
       const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: application.id } });
       const [entry] = parse(file(config, "toolbox.yaml")).applications;
-      if (application.pullRequestBuild === false) {
-        expect(entry.repository, application.id).toBe("https://eclipse-tractusx.github.io/charts/dev");
+      expect(entry.chart, application.id).toBe(`./charts/${application.chart}`);
+      if (application.chartOnly) {
+        expect(entry.images, application.id).toBeUndefined();
         continue;
       }
       expect(entry.images.length, application.id).toBeGreaterThan(0);
@@ -262,7 +275,7 @@ describe("the application under test", () => {
   });
 
   it("runs the TCK at the path given instead, when there is one", () => {
-    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { tck: "tests/tck" } });
+    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { tckMode: "path", tck: "tests/tck" } });
     const workflow = file(config, "e2e.yaml");
     const step = parse(workflow).jobs.e2e.steps.find((candidate: { env?: { TCK?: string } }) => candidate.env?.TCK);
     expect(step.env.TCK).toBe("tests/tck");
@@ -272,14 +285,62 @@ describe("the application under test", () => {
   });
 
   it("keeps a TCK path with spaces or quotes one word", () => {
-    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { tck: "tests/my tck" } });
+    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { tckMode: "path", tck: "tests/my tck" } });
     const step = parse(file(config, "e2e.yaml")).jobs.e2e.steps.find((candidate: { env?: { TCK?: string } }) => candidate.env?.TCK);
     expect(step.env.TCK).toBe("tests/my tck");
     expect(step.name).toBe("Run the E2E test in tests/my tck");
     expect(file(config, "README.md")).toContain("tx-toolbox testlab run 'tests/my tck/index.yaml'");
-    const bad = reduce(defaultConfig("toolbox"), { type: "application", patch: { tck: "${{ secrets.TOKEN }}" } });
+    const bad = reduce(defaultConfig("toolbox"), { type: "application", patch: { tckMode: "path", tck: "${{ secrets.TOKEN }}" } });
     expect(validate(bad).testing.join(" ")).toContain("TCK folder");
-    expect(validate(reduce(defaultConfig("toolbox"), { type: "application", patch: { tck: "../tck" } })).testing).not.toEqual([]);
+    expect(validate(reduce(defaultConfig("toolbox"), { type: "application", patch: { tckMode: "path", tck: "../tck" } })).testing).not.toEqual([]);
+  });
+
+  it("keeps a typed TCK path as it is, and asks for one when it is empty", () => {
+    const path = (tck: string) => reduce(defaultConfig("toolbox"), { type: "application", patch: { tckMode: "path", tck } });
+    expect(path("tests/my ").application.tck).toBe("tests/my ");
+    expect(parse(file(path("tests/my "), "e2e.yaml")).jobs.e2e.steps.find((step: { env?: { TCK?: string } }) => step.env?.TCK).env.TCK).toBe(
+      "tests/my",
+    );
+    expect(path("").application.tckMode).toBe("path");
+    expect(validate(path("  ")).testing.join(" ")).toContain("Name the TCK folder");
+    // A path typed before switching back to .tractusx is kept, but not used.
+    const back = reduce(path("tests/tck"), { type: "application", patch: { tckMode: "tractusx" } });
+    expect(file(back, "e2e.yaml")).toContain(".tractusx");
+    expect(validate(back).testing).toEqual([]);
+  });
+
+  it("keeps the TCK results and runs every TCK before failing", () => {
+    const workflow = file(defaultConfig("toolbox"), "e2e.yaml");
+    const steps: { name?: string; if?: string; uses?: string; with?: { path?: string } }[] = parse(workflow).jobs.e2e.steps;
+    const keep = steps.find((step) => step.name === "Keep the TCK results")!;
+    expect(keep.if).toBe("always()");
+    expect(keep.uses).toContain("actions/upload-artifact@");
+    expect(keep.with?.path).toContain("logs");
+    expect(workflow).toContain('failed+=("$path")');
+  });
+
+  it("starts a chart from the checkout from the root of the checkout, after building its images", () => {
+    const config = reduce(defaultConfig("toolbox", "unix"), { type: "application", patch: { id: "industry-core-hub" } });
+    const bundle = bundleFor(config);
+    expect(bundle.unpack).toBe(false);
+    expect(bundle.shell).toBe("bash");
+    expect(bundle.run).not.toContain("./up.sh");
+    const build = bundle.run.indexOf("docker build -f ichub-backend/runtimes/Dockerfile -t ichub-backend:ci ichub-backend");
+    expect(build).toBeGreaterThan(0);
+    expect(bundle.run.indexOf("tx-toolbox up --config ci/toolbox.yaml")).toBeGreaterThan(build);
+    expect(bundle.run.join("\n")).toContain("tractusx-developer-toolbox/toolbox.yaml -d ci");
+    const windows = bundleFor(reduce(config, { type: "os", os: "windows" }));
+    expect(windows.shell).toBe("bash");
+    expect(windows.run[0]).toContain("WSL 2");
+    const release = bundleFor(reduce(config, { type: "application", patch: { source: "release" } }));
+    expect(release.unpack).toBe(true);
+    expect(release.run).toEqual(["./up.sh"]);
+  });
+
+  it("tells the known limit of a chart's defaults", () => {
+    const config = reduce(defaultConfig("toolbox"), { type: "application", patch: { id: "sldt-discovery-finder" } });
+    expect(file(config, "README.md")).toContain("bitnamilegacy/postgresql");
+    expect(file(reduce(config, { type: "application", patch: { id: "puris" } }), "README.md")).not.toContain("bitnamilegacy");
   });
 
   it("names no TestLab run without TestLab", () => {

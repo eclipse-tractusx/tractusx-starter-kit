@@ -26,6 +26,14 @@ function samples(): Record<string, Config> {
     "compose-basyx": reduce(compose, { type: "participant", uid: compose.participants[0].uid, patch: { registry: "basyx" } }),
     "toolbox-default": defaultConfig("toolbox", "unix"),
     "toolbox-three": reduce(defaultConfig("toolbox", "unix"), { type: "addParticipant" }),
+    // An application from the pull request with images, one chart-only from the checkout, and a released chart:
+    // CI runs render_toolbox.py on each, so toolboxYaml() is checked against its APPLICATION_KEYS.
+    "toolbox-application": reduce(defaultConfig("toolbox", "unix"), { type: "application", patch: { id: "industry-core-hub" } }),
+    "toolbox-application-chart-only": reduce(defaultConfig("toolbox", "unix"), { type: "application", patch: { id: "portal" } }),
+    "toolbox-application-release": reduce(defaultConfig("toolbox", "unix"), {
+      type: "application",
+      patch: { id: "puris", source: "release" },
+    }),
     "umbrella-default": defaultConfig("umbrella", "unix"),
     "umbrella-basyx": reduce(reduce(defaultConfig("umbrella", "unix"), { type: "profile", profileId: "data-exchange" }), {
       type: "umbrellaRegistry",

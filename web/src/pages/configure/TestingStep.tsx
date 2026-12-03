@@ -1,5 +1,5 @@
 import { toolboxPin } from "../../catalog/releases";
-import { testlabRoles, type Action, type Config, type Problems } from "../../model/dataspace";
+import { testlabRoles, tckFolder, type Action, type Config, type Problems } from "../../model/dataspace";
 import { Callout, Icon, Segmented, SelectField, Switch, TextField } from "../../ui";
 import styles from "./Configure.module.css";
 
@@ -20,6 +20,7 @@ export function TestingStep({ config, problems, dispatch }: Props) {
   const connectors = config.participants.filter((participant) => participant.connector);
   const options = connectors.map((participant) => ({ value: participant.name, label: participant.name }));
   const enabled = Boolean(config.testlab.version);
+  const tck = tckFolder(config);
   return (
     <div className={styles.stack}>
       <div className={styles.panel}>
@@ -82,25 +83,33 @@ export function TestingStep({ config, problems, dispatch }: Props) {
               <>
                 <Segmented
                   label="TCK the CI workflow runs"
-                  value={config.application.tck ? "path" : "tractusx"}
+                  value={config.application.tckMode}
                   options={[
                     { value: "tractusx", label: "From .tractusx" },
                     { value: "path", label: "A path" },
                   ]}
                   hint={
-                    config.application.tck
-                      ? `The workflow runs ${config.application.tck}/index.yaml; on your machine: tx-toolbox testlab run ${config.application.tck}/index.yaml.`
-                      : "Every e2eTests path in your repository's .tractusx file. On your machine: tx-toolbox testlab run <path>/index.yaml."
+                    tck
+                      ? `The workflow runs ${tck}/index.yaml; on your machine: tx-toolbox testlab run ${tck}/index.yaml.`
+                      : config.application.tckMode === "path"
+                        ? "The folder that holds index.yaml, from the root of your repository."
+                        : "Every e2eTests path in your repository's .tractusx file. On your machine: tx-toolbox testlab run <path>/index.yaml."
                   }
-                  onChange={(mode) => dispatch({ type: "application", patch: { tck: mode === "path" ? "tck/e2e" : "" } })}
+                  onChange={(tckMode) =>
+                    dispatch({
+                      type: "application",
+                      // The first time, suggest the conventional folder.
+                      patch: { tckMode, ...(tckMode === "path" && !config.application.tck ? { tck: "tck/e2e" } : {}) },
+                    })
+                  }
                 />
-                {config.application.tck && (
+                {config.application.tckMode === "path" && (
                   <TextField
                     label="TCK folder"
                     value={config.application.tck}
                     mono
                     hint="The folder that holds index.yaml, from the root of your repository."
-                    onChange={(tck) => dispatch({ type: "application", patch: { tck: tck.trim() || "tck/e2e" } })}
+                    onChange={(tck) => dispatch({ type: "application", patch: { tck } })}
                   />
                 )}
               </>

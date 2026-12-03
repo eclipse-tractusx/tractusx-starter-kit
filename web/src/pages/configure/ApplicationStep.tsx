@@ -9,7 +9,7 @@ import {
   sourcesOf,
   type Application,
 } from "../../catalog/applications";
-import type { Action, Config } from "../../model/dataspace";
+import { tckFolder, type Action, type Config } from "../../model/dataspace";
 import { Button, Icon, OptionCard, OptionGroup, Segmented } from "../../ui";
 import styles from "./Configure.module.css";
 
@@ -47,8 +47,8 @@ export function ApplicationStep({ config, dispatch }: Props) {
   const images = selected ? imagesOf(selected) : [];
   const tests = !config.testlab.version
     ? "TestLab is off: the workflow starts the dataspace and leaves the tests to you."
-    : config.application.tck
-      ? `The workflow runs the TCK in ${config.application.tck}.`
+    : tckFolder(config)
+      ? `The workflow runs the TCK in ${tckFolder(config)}.`
       : null;
   const select = (id: string) => dispatch({ type: "application", patch: { id } });
 
@@ -125,14 +125,7 @@ export function ApplicationStep({ config, dispatch }: Props) {
             label="Chart"
             value={source}
             options={[
-              {
-                value: "pull-request",
-                label: "From the pull request",
-                disabled: !sources.includes("pull-request"),
-                title: sources.includes("pull-request")
-                  ? undefined
-                  : `${selected.repository} holds only the chart: its images are built in other repositories.`,
-              },
+              { value: "pull-request", label: "From the pull request" },
               {
                 value: "release",
                 label: "Released",
@@ -142,12 +135,12 @@ export function ApplicationStep({ config, dispatch }: Props) {
             ]}
             hint={
               source === "release"
-                ? `${releaseChartOf(selected)} from the Eclipse Tractus-X Helm repository.${
-                    sources.includes("pull-request") ? "" : ` ${selected.repository} holds only the chart: its images are built in other repositories.`
-                  }`
-                : `./charts/${selected.chart} in your checkout of ${selected.repository}, with ${images
-                    .map((image) => `${image.name}:${CI_TAG}`)
-                    .join(", ")} built from it.${sources.includes("release") ? "" : " It has no released chart."}`
+                ? `${releaseChartOf(selected)} from the Eclipse Tractus-X Helm repository.`
+                : `./charts/${selected.chart} in your checkout of ${selected.repository}, ${
+                    images.length
+                      ? `with ${images.map((image) => `${image.name}:${CI_TAG}`).join(", ")} built from it.`
+                      : "with the images it names: they are built in other repositories."
+                  }${sources.includes("release") ? "" : " It has no released chart."}`
             }
             onChange={(source) => dispatch({ type: "application", patch: { source } })}
           />

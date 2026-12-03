@@ -16,7 +16,10 @@ function withDefaults(saved: Config): Config {
     os: saved.os === "windows" || saved.os === "unix" ? saved.os : detectOs(),
     participants: saved.participants.map((participant) => ({ ...participant, registry: participant.registry ?? "tractusx" })),
     umbrella: { ...saved.umbrella, registry: saved.umbrella.registry ?? "tractusx" },
-    application: saved.application ?? { id: "", source: "pull-request", tck: "" },
+    // Before tckMode, a non-empty tck meant "a path".
+    application: saved.application
+      ? { ...saved.application, tckMode: saved.application.tckMode ?? (saved.application.tck ? "path" : "tractusx") }
+      : { id: "", source: "pull-request", tckMode: "tractusx", tck: "" },
   };
 }
 

@@ -390,6 +390,8 @@
 .searchBox {
   display: flex;
   flex: 1;
+  /* Shrink below the input's intrinsic width, so the count stays on the page at 320 px. */
+  min-width: 0;
   gap: var(--space-2);
   align-items: center;
   height: calc(var(--ctrl-height) + 0.5rem);
@@ -423,7 +425,7 @@
 
 .searchCount {
   flex: none;
-  color: var(--fg-subtle);
+  color: var(--fg-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHash } from "../router";
-import { defaultConfig, hasProblems, reduce, testlabRoles, validate } from "./dataspace";
+import { defaultConfig, hasProblems, reduce, testlabRoles, validate, memoryEstimate } from "./dataspace";
 
 describe("the dataspace model", () => {
   it("starts valid for every output", () => {
@@ -65,6 +65,12 @@ describe("the dataspace model", () => {
     expect(next.umbrella.components).toEqual(
       expect.arrayContaining(["edc-provider", "tractusx-issuerservice", "bdrs-server-memory"]),
     );
+  });
+
+  it("counts the application in the memory estimate, as tx-toolbox up does", () => {
+    const toolbox = defaultConfig("toolbox");
+    const withApplication = reduce(toolbox, { type: "application", patch: { id: "puris" } });
+    expect(memoryEstimate(withApplication) - memoryEstimate(toolbox)).toBeCloseTo(0.25);
   });
 
   it("brings TestLab and the test stand-ins with the toolbox", () => {

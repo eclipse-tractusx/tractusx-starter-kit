@@ -83,7 +83,7 @@ const ACTION = `jobs:
         id: toolbox
         with:
           config: ci/toolbox.yaml   # optional: without it you get the default
-      - run: testlab run my.tck --config "\${{ steps.toolbox.outputs.variables-file }}"
+      - run: testlab run my.tck --config "\${{ steps.toolbox.outputs.variables-file }}" --yes
       - if: failure() || cancelled()
         uses: eclipse-tractusx/tractusx-starter-kit/developer-toolbox/diagnostics@main
       - if: always()

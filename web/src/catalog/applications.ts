@@ -55,8 +55,14 @@ export interface Application {
   images?: ApplicationImage[];
   /** A command run before the images are built, for a Dockerfile that copies what it builds. */
   preBuild?: string;
-  /** false: the repository holds only the chart, and its images are built in other repositories. */
-  pullRequestBuild?: false;
+  /**
+   * true: the repository holds only the chart, and its images are built in other
+   * repositories. From the pull request the chart is deployed from the checkout
+   * with the images it names, and nothing is built.
+   */
+  chartOnly?: true;
+  /** A known limit of the chart's defaults, told in the generated README. */
+  note?: string;
   /** false: the chart is not in the Eclipse Tractus-X Helm repository. */
   released?: false;
 }
@@ -99,6 +105,14 @@ function bpdmImage(app: string): ApplicationImage {
   };
 }
 
+/**
+ * Docker Hub no longer serves the Bitnami PostgreSQL tag these charts default to;
+ * the same tag is still under bitnamilegacy.
+ */
+const BITNAMI_POSTGRES =
+  "The chart defaults to a Bitnami PostgreSQL image that Docker Hub no longer serves, so the database stays in " +
+  "ImagePullBackOff. Set the PostgreSQL image repository to bitnamilegacy/postgresql under `set:` in ci/toolbox.yaml.";
+
 export const APPLICATIONS: Application[] = [
   {
     id: "bpdm",
@@ -112,6 +126,7 @@ export const APPLICATIONS: Application[] = [
     name: "Discovery Finder",
     repository: "sldt-discovery-finder",
     chart: "discoveryfinder",
+    note: BITNAMI_POSTGRES,
     images: [
       { name: "discovery-finder", dockerfile: "backend/Dockerfile", context: ".", values: sldtValues("discoveryfinder") },
     ],
@@ -121,6 +136,7 @@ export const APPLICATIONS: Application[] = [
     name: "BPN Discovery",
     repository: "sldt-bpn-discovery",
     chart: "bpndiscovery",
+    note: BITNAMI_POSTGRES,
     images: [{ name: "bpn-discovery", dockerfile: "backend/Dockerfile", context: ".", values: sldtValues("bpndiscovery") }],
   },
   {
@@ -132,14 +148,16 @@ export const APPLICATIONS: Application[] = [
       { name: "semantic-hub", dockerfile: "backend/Dockerfile", context: ".", values: sldtValues("hub", "hub.imagePullPolicy") },
     ],
   },
-  // The portal's images are built in portal-frontend, portal-backend and their sibling repositories.
-  { id: "portal", name: "Portal", repository: "portal", chart: "portal", pullRequestBuild: false },
+  // The portal's images are built in portal-frontend, portal-backend and their sibling repositories;
+  // its pull requests change the chart, so the chart from the checkout is what they test.
+  { id: "portal", name: "Portal", repository: "portal", chart: "portal", chartOnly: true },
   { id: "sd-factory", name: "Self-Description Factory", repository: "sd-factory", chart: "sdfactory" },
   {
     id: "ssi-credential-issuer",
     name: "SSI Credential Issuer",
     repository: "ssi-credential-issuer",
     chart: "ssi-credential-issuer",
+    note: BITNAMI_POSTGRES,
     images: [
       issuerImage("ssi-credential-issuer-service", "Dockerfile-credential-issuer-service", "service"),
       issuerImage("ssi-credential-issuer-migrations", "Dockerfile-credential-issuer-migrations", "migrations"),
@@ -167,6 +185,7 @@ export const APPLICATIONS: Application[] = [
     name: "Traceability FOSS",
     repository: "traceability-foss",
     chart: "traceability-foss",
+    note: BITNAMI_POSTGRES,
     images: [
       { name: "traceability-foss", dockerfile: "Dockerfile", context: ".", values: imageValues("backend") },
       {
@@ -215,14 +234,15 @@ export const APPLICATIONS: Application[] = [
       },
     ],
   },
-  // SDE's backend and frontend images are built in sde-backend and sde-frontend.
+  // SDE's backend and frontend images are built in sde-backend and sde-frontend;
+  // its pull requests change the chart, so the chart from the checkout is what they test.
   {
     id: "managed-simple-data-exchanger",
     name: "Simple Data Exchanger (SDE)",
     repository: "managed-simple-data-exchanger",
     chart: "simpledataexchanger",
     releaseChart: "sde",
-    pullRequestBuild: false,
+    chartOnly: true,
   },
   {
     id: "managed-service-orchestrator",
@@ -230,6 +250,7 @@ export const APPLICATIONS: Application[] = [
     repository: "managed-service-orchestrator",
     chart: "orchestrator",
     releaseChart: "managed-service-orchestrator",
+    note: BITNAMI_POSTGRES,
   },
   { id: "data-exchange-test-service", name: "Data Exchange Test Service", repository: "data-exchange-test-service", chart: "data-exchange" },
   {
@@ -249,7 +270,7 @@ export function applicationById(id: string): Application | undefined {
 
 /** The images built from the pull request, none for a chart-only repository. */
 export function imagesOf(application: Application): ApplicationImage[] {
-  if (application.pullRequestBuild === false) return [];
+  if (application.chartOnly) return [];
   return application.images ?? [{ name: application.id, dockerfile: "Dockerfile", context: ".", values: imageValues() }];
 }
 
@@ -275,8 +296,7 @@ export function releaseChartOf(application: Application): string {
 
 /** The sources an application can be deployed from. */
 export function sourcesOf(application: Application): ApplicationSource[] {
-  const sources: ApplicationSource[] = [];
-  if (application.pullRequestBuild !== false) sources.push("pull-request");
+  const sources: ApplicationSource[] = ["pull-request"];
   if (application.released !== false) sources.push("release");
   return sources;
 }
