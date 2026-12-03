@@ -765,6 +765,23 @@ class _Empty(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def check_applications(toolbox: Toolbox, plan: dict) -> None:
+    """Fail in seconds, before the cluster exists, when an application cannot deploy:
+    a chart from the checkout that is not there, or an image to load that Docker lacks."""
+    for application in plan["applications"]:
+        chart = application["chart"]
+        if not application["repository"] and not chart.startswith("oci://"):
+            if not (pathlib.Path(chart) / "Chart.yaml").is_file():
+                raise ToolboxError(f"Application '{application['name']}': {chart} holds no Chart.yaml. Start the "
+                                   "toolbox from the root of the checkout that holds the chart.")
+        missing = [image for image in application["images"]
+                   if toolbox.run("docker", "image", "inspect", image, capture=True, check=False,
+                                  quiet=True).returncode != 0]
+        if missing:
+            raise ToolboxError(f"Application '{application['name']}': Docker has no {', '.join(missing)}. "
+                               "Build the image first, as the README says, then try again.")
+
+
 def command_up(arguments: argparse.Namespace) -> int:
     toolbox = Toolbox(arguments.name, arguments.namespace)
     ensure_tools(toolbox, ("docker", "openssl", "kind", "kubectl", "helm"))
@@ -775,6 +792,7 @@ def command_up(arguments: argparse.Namespace) -> int:
     started = time.monotonic()
     plan = render(toolbox, arguments)
     require_docker(toolbox, arguments.memory)
+    check_applications(toolbox, plan)
     install_testlab(plan["versions"]["testlab"])
 
     create_cluster(toolbox, arguments.kind_node_image or toolbox.defaults["kind-node-image"], arguments.memory)

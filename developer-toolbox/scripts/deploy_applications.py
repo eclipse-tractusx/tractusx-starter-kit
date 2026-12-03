@@ -36,16 +36,55 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import os
 import subprocess
 import sys
+import tempfile
+
+import yaml
 
 
-def _run(command: list[str]) -> None:
+def _run(command: list[str], env: dict[str, str] | None = None) -> None:
     print("+ " + " ".join(command), flush=True)
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, env=env)
+
+
+def build_dependencies(chart: pathlib.Path) -> None:
+    """Fetch the subcharts of a chart from the checkout, as `helm package` would.
+
+    `helm dependency build` only finds a repository it knows, so every
+    repository the chart names is added first, under a name of its own. They
+    go into a Helm repository configuration and cache of their own, so the
+    caller's own Helm repositories are neither changed nor refreshed.
+    """
+    manifest = yaml.safe_load((chart / "Chart.yaml").read_text()) or {}
+    repositories = sorted(
+        {
+            dependency["repository"]
+            for dependency in manifest.get("dependencies") or []
+            if str(dependency.get("repository", "")).startswith(("http://", "https://"))
+        }
+    )
+    if not manifest.get("dependencies"):
+        return
+    with tempfile.TemporaryDirectory(prefix="toolbox-helm-") as helm_home:
+        env = {
+            **os.environ,
+            "HELM_REPOSITORY_CONFIG": os.path.join(helm_home, "repositories.yaml"),
+            "HELM_REPOSITORY_CACHE": os.path.join(helm_home, "cache"),
+        }
+        for index, repository in enumerate(repositories):
+            _run(["helm", "repo", "add", "--force-update", f"toolbox-dependency-{index}", repository], env)
+        if repositories:
+            _run(["helm", "repo", "update"], env)
+        _run(["helm", "dependency", "build", str(chart)], env)
 
 
 def deploy(application: dict, cluster: str) -> None:
+    chart = pathlib.Path(application["chart"])
+    if not application["repository"] and (chart / "Chart.yaml").is_file():
+        build_dependencies(chart)
+
     for image in application["images"]:
         # `kind load` cannot carry a digest (`name@sha256:…`); a tag built in
         # this job is what it is for.

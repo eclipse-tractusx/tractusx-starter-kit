@@ -65,6 +65,18 @@
   color: var(--accent-contrast);
 }
 
+.option input:disabled {
+  cursor: not-allowed;
+}
+
+.option input:disabled + span {
+  opacity: 0.45;
+}
+
+.option:hover input:disabled + span {
+  color: var(--fg-muted);
+}
+
 .option input:focus-visible + span {
   box-shadow: var(--focus);
 }

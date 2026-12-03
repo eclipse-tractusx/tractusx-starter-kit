@@ -16,6 +16,11 @@ export interface Bundle {
   files: GeneratedFile[];
   /** The commands that start it, in order, shown in the review step. */
   run: string[];
+  /**
+   * false: the commands run somewhere else (the root of the user's checkout), so the
+   * review step does not unpack the ZIP and change into its folder first.
+   */
+  unpack?: boolean;
   /** The shell those commands are typed in. */
   shell: "bash" | "powershell";
 }

@@ -1,6 +1,6 @@
 import { toolboxPin } from "../../catalog/releases";
-import { testlabRoles, type Action, type Config, type Problems } from "../../model/dataspace";
-import { Callout, Icon, SelectField, Switch, TextField } from "../../ui";
+import { testlabRoles, tckFolder, type Action, type Config, type Problems } from "../../model/dataspace";
+import { Callout, Icon, Segmented, SelectField, Switch, TextField } from "../../ui";
 import styles from "./Configure.module.css";
 
 interface Props {
@@ -20,6 +20,7 @@ export function TestingStep({ config, problems, dispatch }: Props) {
   const connectors = config.participants.filter((participant) => participant.connector);
   const options = connectors.map((participant) => ({ value: participant.name, label: participant.name }));
   const enabled = Boolean(config.testlab.version);
+  const tck = tckFolder(config);
   return (
     <div className={styles.stack}>
       <div className={styles.panel}>
@@ -78,6 +79,41 @@ export function TestingStep({ config, problems, dispatch }: Props) {
               options={options.filter((option) => option.value !== roles.sut)}
               onChange={(engine) => dispatch({ type: "testlab", patch: { engine } })}
             />
+            {config.target === "toolbox" && (
+              <>
+                <Segmented
+                  label="TCK the CI workflow runs"
+                  value={config.application.tckMode}
+                  options={[
+                    { value: "tractusx", label: "From .tractusx" },
+                    { value: "path", label: "A path" },
+                  ]}
+                  hint={
+                    tck
+                      ? `The workflow runs ${tck}/index.yaml; on your machine: tx-toolbox testlab run ${tck}/index.yaml.`
+                      : config.application.tckMode === "path"
+                        ? "The folder that holds index.yaml, from the root of your repository."
+                        : "Every e2eTests path in your repository's .tractusx file. On your machine: tx-toolbox testlab run <path>/index.yaml."
+                  }
+                  onChange={(tckMode) =>
+                    dispatch({
+                      type: "application",
+                      // The first time, suggest the conventional folder.
+                      patch: { tckMode, ...(tckMode === "path" && !config.application.tck ? { tck: "tck/e2e" } : {}) },
+                    })
+                  }
+                />
+                {config.application.tckMode === "path" && (
+                  <TextField
+                    label="TCK folder"
+                    value={config.application.tck}
+                    mono
+                    hint="The folder that holds index.yaml, from the root of your repository."
+                    onChange={(tck) => dispatch({ type: "application", patch: { tck } })}
+                  />
+                )}
+              </>
+            )}
           </div>
         )}
       </div>

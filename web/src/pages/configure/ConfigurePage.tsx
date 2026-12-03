@@ -5,6 +5,7 @@ import { hasProblems, validate } from "../../model/dataspace";
 import { toolboxAppIcon, toolboxLogo } from "../../catalog/brand";
 import { href } from "../../router";
 import { Button, Icon, Stepper, ThemedImage } from "../../ui";
+import { ApplicationStep } from "./ApplicationStep";
 import { ComponentsStep } from "./ComponentsStep";
 import styles from "./Configure.module.css";
 import { ParticipantsStep } from "./ParticipantsStep";
@@ -23,14 +24,21 @@ const TITLES: Record<StepId, { title: string; lead: string }> = {
   release: { title: "Choose a release", lead: "The Umbrella chart version and the profile files come from this release." },
   components: { title: "Choose the components", lead: "Start from a profile, then switch components on or off. What a component needs comes with it." },
   participants: { title: "Set up the participants", lead: "The companies in your dataspace. Two participants with a connector can exchange data." },
+  application: {
+    title: "Choose the application under test",
+    lead: "The product you test, deployed next to the dataspace from its Helm chart. The connector, the Digital Twin Registry, the IdentityHub and the BDRS are already in every toolbox.",
+  },
   testing: { title: "Set up testing", lead: "What the toolbox deploys next to the dataspace for your tests." },
   review: { title: "Download and run", lead: "Check the files, then download them as a ZIP." },
 };
 
-export function ConfigurePage({ target }: { target?: string }) {
-  const [config, dispatch] = useConfig(target);
+export function ConfigurePage({ target, app }: { target?: string; app?: string }) {
+  const [config, dispatch] = useConfig(target, app);
   const steps = stepsFor(config);
-  const [current, setCurrent] = useState<StepId>(target ? (steps[1]?.id ?? "target") : "target");
+  const [current, setCurrent] = useState<StepId>(
+    // A link that names the application opens its step; one that names the output opens the step after it.
+    target && app && steps.some((item) => item.id === "application") ? "application" : target ? (steps[1]?.id ?? "target") : "target",
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const problems = useMemo(() => validate(config), [config]);
   const bundle = useMemo(() => bundleFor(config), [config]);
@@ -115,6 +123,7 @@ export function ConfigurePage({ target }: { target?: string }) {
           {step.id === "release" && <ReleaseStep config={config} dispatch={dispatch} />}
           {step.id === "components" && <ComponentsStep config={config} problems={problems} dispatch={dispatch} />}
           {step.id === "participants" && <ParticipantsStep config={config} problems={problems} dispatch={dispatch} />}
+          {step.id === "application" && <ApplicationStep config={config} dispatch={dispatch} />}
           {step.id === "testing" && <TestingStep config={config} problems={problems} dispatch={dispatch} />}
           {step.id === "review" && <ReviewStep bundle={bundle} disabled={!valid} />}
           <footer className={styles.stepNav}>
