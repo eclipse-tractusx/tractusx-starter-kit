@@ -3,9 +3,11 @@
 This walks the participant profile from an empty `.env` to a completed
 contract negotiation and data transfer.
 
-The profile deploys **one** participant. A data exchange needs **two**, in the
-**same** dataspace — two BPNs from different dataspaces cannot talk to each
-other. Steps 0–2 need one BPN; step 3 needs a second.
+The profile deploys **one** participant, and steps 0–3 need only that one
+BPN: step 3 runs a complete exchange with the connector acting as both
+provider and consumer. Step 4 adds a realistic two-sided exchange, and that
+one needs a **second BPN in the same dataspace** — two BPNs from different
+dataspaces cannot talk to each other.
 
 Work through the steps in order. Each ends in a check, and a failed check is
 worth fixing before moving on: most problems here are identity problems, and
@@ -46,6 +48,24 @@ Nothing has a default and nothing ships a placeholder value: the keys in
 every unfilled one rather than starting against a host that does not exist.
 Do not paste the example values out of the comments.
 
+### Without a dataspace to join
+
+`./generate-env.sh --demo` fills those nine values with hosts under `.invalid`,
+a TLD that can never resolve. The stack then starts, and the user interface,
+the Digital Twin Registry API and the databases work.
+
+It cannot exchange data, and the way it fails is worth knowing before you try
+it: **every service still reports healthy**. The health checks test local
+readiness, not whether the dataspace is reachable, so `docker compose ps` looks
+correct while the Industry Core Hub logs
+`[START UP ERROR]-[Connector Module]`, `edc-seed` polls for policies and exits
+1 after about six minutes, and any catalog request returns 502.
+
+Use it to look at the stack, not to test it. Steps 2 to 4 below need real
+credentials and cannot be done this way. For a dataspace that does work end to
+end without an operator, use the configurator's self-contained Compose target,
+which brings up its own issuer, BDRS and IdentityHub.
+
 ## Step 1 — start one participant
 
 ```bash
@@ -54,8 +74,15 @@ docker compose ps --format "table {{.Service}}\t{{.Status}}"
 ```
 
 **Check:** seven services healthy (`postgres`, `vault`, `dtr`,
-`edc-controlplane`, `edc-dataplane`, `ich-backend`, `ich-frontend`), two
-exited 0 (`vault-init`, `ichub-seed`), and `edc-seed` running.
+`edc-controlplane`, `edc-dataplane`, `ich-backend`, `ich-frontend`) and four
+jobs that exit 0 when their work is done (`vault-init`, `ichub-config`,
+`ichub-seed`, `edc-seed`).
+
+`ichub-config` renders the Industry Core Hub's `configuration.yml` from
+`config/ichub/configuration.template.yml` before the Hub starts; the Hub does
+not expand `${VAR}` itself. `edc-seed` finishes last, because it waits for the
+Hub to register its policies, so it may still be running when you first
+look.
 
 Then confirm the Industry Core Hub reached your connector:
 
@@ -79,14 +106,30 @@ docker compose up -d --force-recreate edc-controlplane edc-dataplane
 
 Finally, confirm the Digital Twin Registry offer was published:
 
+Define two helpers first. Every management call in this guide goes through
+the connector container, so none of it depends on published host ports —
+some hosts cannot reach those at all:
+
 ```bash
-KEY=$(grep ^EDC_MGMT_API_KEY .env | cut -d= -f2)
-curl -s -X POST localhost:8081/management/v3/contractdefinitions/request \
-  -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' -d '{}' \
+KEY=$(grep -m1 ^EDC_MGMT_API_KEY= .env | cut -d= -f2-)
+M=http://localhost:8081/management/v3        # inside the container
+
+P() { docker compose exec -T edc-controlplane wget -qO- \
+        --header="X-Api-Key: $KEY" --header='Content-Type: application/json' \
+        --post-data="$2" "$M/$1"; }          # POST
+G() { docker compose exec -T edc-controlplane wget -qO- \
+        --header="X-Api-Key: $KEY" "$M/$1"; }  # GET
+```
+
+```bash
+P contractdefinitions/request \
+  '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"offset":0,"limit":50}' \
   | jq -r '.[]["@id"]'
 ```
 
-**Check:** `<your-BPN>-dtr-contract-definition` is listed.
+The management API rejects an empty `{}` body: these endpoints need a QuerySpec.
+
+**Check:** `<your-BPN>-dtr-contract` is listed.
 
 Do not continue until it is. Everything after this assumes a working connector.
 
@@ -100,15 +143,15 @@ your machine back — this works from a laptop with no inbound reachability.
 Ask your dataspace operator for a partner's BPN and DSP endpoint, then:
 
 ```bash
-curl -s -X POST localhost:8081/management/v3/catalog/request \
-  -H "X-Api-Key: $KEY" -H 'Content-Type: application/json' -d '{
-    "@context": {"@vocab": "https://w3id.org/edc/v0.0.1/ns/"},
-    "@type": "CatalogRequest",
-    "counterPartyId": "<PARTNER_BPN>",
-    "counterPartyAddress": "https://<partner-controlplane>/api/v1/dsp",
-    "protocol": "dataspace-protocol-http"
-  }' | jq '.["dcat:dataset"]'
+P catalog/request '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+  "@type":"CatalogRequest","counterPartyId":"<PARTNER_BPN>",
+  "counterPartyAddress":"https://<partner-controlplane>/api/v1/dsp",
+  "protocol":"dataspace-protocol-http"}' | jq '.["dcat:dataset"]'
 ```
+
+The partner's BPN and DSP host must belong to the *same* partner: pairing one
+partner's BPN with another's address fails in ways that look like a
+credential problem.
 
 **Check:** `dcat:dataset` contains at least one entry.
 
@@ -119,7 +162,34 @@ not verify. Look for `dcp` or `presentation` in the controlplane log:
 docker compose logs edc-controlplane | grep -iE 'dcp|presentation|credential'
 ```
 
-## Step 3 — a full exchange between two local participants
+## Step 3 — a full exchange, on your own
+
+Catalog, negotiation, agreement, transfer and data pull, with no second BPN
+and no extra network. Your connector is both provider and consumer, so the
+callbacks it makes land on itself:
+
+```bash
+./exchange-test.py
+```
+
+If your host cannot reach published container ports, run the same thing from
+inside the network instead — it needs nothing else:
+
+```bash
+./exchange-test.py --in-cluster
+```
+
+**Check:** it ends with `Exchange complete`.
+
+The pulled payload is the Digital Twin Registry's own response. On a fresh
+stack that is `{"paging_metadata":{},"result":[]}` — an empty registry, but a
+real authenticated answer fetched through a negotiated contract, which is what
+this step proves.
+
+This is the cheapest proof that the whole exchange chain works. What it does
+*not* prove is that a partner can reach you: see the next step.
+
+## Step 4 — a full exchange between two local participants
 
 Contract negotiation and transfer are callback-based **in both directions**:
 a partner must be able to reach the address in `EDC_DSP_CALLBACK_ADDRESS`. On
@@ -135,7 +205,7 @@ secret**. Identity lives in the IdentityHub rather than in the connector, so
 reusing a BPN that is already deployed elsewhere may work, but a dedicated
 BPN is the predictable choice.
 
-### 3a. Create the link network
+### 4a. Create the link network
 
 ```bash
 docker network create dsp-link
@@ -158,7 +228,7 @@ gains `dsp-link` for protocol traffic. Always address `cp-a` / `cp-b`: both
 compose projects also register the bare service name on the link network, so
 `edc-controlplane` is ambiguous there.
 
-### 3b. Point each side at its alias
+### 4b. Point each side at its alias
 
 In participant A's `.env`:
 
@@ -181,7 +251,7 @@ In `../participant-b/.env`, set the second BPN and its
 `./generate-env.sh` there so the two participants do not share passwords, and
 use `cp-b` / `dp-b` in the two URLs above.
 
-### 3c. Start both
+### 4c. Start both
 
 ```bash
 docker compose -f docker-compose.yaml -f /tmp/link-a.yaml up -d
@@ -195,30 +265,24 @@ B needs only the connector: consuming data requires no registry or Industry
 Core Hub. B publishes the same host ports as A, so reach B through
 `docker compose -p participant-b exec` rather than `localhost`.
 
-### 3d. Provider side — publish an asset
+### 4d. Provider side — publish an asset
 
 ```bash
-cd ../participant
-A=localhost:8081/management/v3
-KA="X-Api-Key: $(grep ^EDC_MGMT_API_KEY .env | cut -d= -f2)"
-CTX='{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"}'
+cd ../participant     # the P helper from step 1 targets this participant
 
-curl -s -X POST $A/assets -H "$KA" -H 'Content-Type: application/json' -d "{
-  \"@context\": $CTX, \"@id\": \"test-asset-1\",
-  \"properties\": {\"description\": \"exchange smoke test\"},
-  \"dataAddress\": {\"@type\": \"DataAddress\", \"type\": \"HttpData\",
-    \"baseUrl\": \"http://edc-controlplane:8080/api/check/health\",
-    \"proxyPath\": \"false\"}}"
+P assets '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+  "@id":"test-asset-1","properties":{"description":"exchange smoke test"},
+  "dataAddress":{"@type":"DataAddress","type":"HttpData",
+    "baseUrl":"http://edc-controlplane:8080/api/check/health",
+    "proxyPath":"false"}}'
 
-curl -s -X POST $A/policydefinitions -H "$KA" -H 'Content-Type: application/json' -d "{
-  \"@context\": $CTX, \"@id\": \"test-policy-1\",
-  \"policy\": {\"@type\": \"odrl:Set\", \"odrl:permission\": [],
-    \"odrl:prohibition\": [], \"odrl:obligation\": []}}"
+P policydefinitions '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+  "@id":"test-policy-1","policy":{"@type":"odrl:Set","odrl:permission":[],
+    "odrl:prohibition":[],"odrl:obligation":[]}}'
 
-curl -s -X POST $A/contractdefinitions -H "$KA" -H 'Content-Type: application/json' -d "{
-  \"@context\": $CTX, \"@id\": \"test-cd-1\",
-  \"accessPolicyId\": \"test-policy-1\", \"contractPolicyId\": \"test-policy-1\",
-  \"assetsSelector\": []}"
+P contractdefinitions '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+  "@id":"test-cd-1","accessPolicyId":"test-policy-1",
+  "contractPolicyId":"test-policy-1","assetsSelector":[]}'
 ```
 
 The asset points at the provider's own health endpoint, so the transfer
@@ -228,16 +292,16 @@ Start with the permissive policy above, and add a Membership constraint only
 once a plain exchange works — otherwise a failure could be either the
 plumbing or the policy.
 
-### 3e. Consumer side — negotiate and transfer
+### 4e. Consumer side — negotiate and transfer
 
 ```bash
 cd ../participant-b
-KB=$(grep ^EDC_MGMT_API_KEY .env | cut -d= -f2)
-X() { docker compose -p participant-b exec -T edc-controlplane \
+KB=$(grep -m1 ^EDC_MGMT_API_KEY= .env | cut -d= -f2-)
+PB() { docker compose -p participant-b exec -T edc-controlplane \
   wget -qO- --header="X-Api-Key: $KB" --header='Content-Type: application/json' \
   --post-data="$2" "http://localhost:8081/management/v3/$1"; }
 
-X catalog/request '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+PB catalog/request '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
   "@type":"CatalogRequest","counterPartyId":"<A_BPN>",
   "counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
   "protocol":"dataspace-protocol-http"}'
@@ -246,48 +310,64 @@ X catalog/request '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
 Take the offer `@id` from `dcat:dataset[].odrl:hasPolicy`, then:
 
 ```bash
-X contractnegotiations '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+PB contractnegotiations '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
   "@type":"ContractRequest","counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
   "protocol":"dataspace-protocol-http",
   "policy":{"@id":"<OFFER_ID>","@type":"odrl:Offer",
-    "odrl:assigner":"<A_BPN>","odrl:target":"test-asset-1",
+    "odrl:assigner":{"@id":"<A_BPN>"},"odrl:target":{"@id":"test-asset-1"},
     "odrl:permission":[],"odrl:prohibition":[],"odrl:obligation":[]}}'
 ```
 
 Poll until the state is `FINALIZED` and note `contractAgreementId`:
 
 ```bash
-X contractnegotiations/<NEGOTIATION_ID> ''
+GB() { docker compose -p participant-b exec -T edc-controlplane \
+  wget -qO- --header="X-Api-Key: $KB" "http://localhost:8081/management/v3/$1"; }
+
+GB contractnegotiations/<NEGOTIATION_ID>
 ```
+
+`PB` and `GB` are participant B's pair, kept distinct from the `P` and `G`
+you defined in step 1 — those still point at participant A, and you need both
+at once here.
+
+Poll with `GB`, not `PB`: these are GET endpoints, and wget still sends a POST
+when handed an empty `--post-data`.
 
 Then transfer, and collect the Endpoint Data Reference:
 
 ```bash
-X transferprocesses '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+PB transferprocesses '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
   "@type":"TransferRequest","counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
   "protocol":"dataspace-protocol-http","contractId":"<AGREEMENT_ID>",
   "assetId":"test-asset-1","transferType":"HttpData-PULL"}'
 
-X edrs/<TRANSFER_ID>/dataaddress ''
+GB edrs/<TRANSFER_ID>/dataaddress
 ```
 
 The EDR carries an `endpoint` and an `authorization` token. Request that
 endpoint with the token:
 
 ```bash
-curl -s -H "Authorization: <TOKEN>" "<ENDPOINT>"
+docker compose -p participant-b exec -T edc-dataplane wget -qO- \
+  --header="Authorization: <TOKEN>" "<ENDPOINT>"
 ```
+
+The EDR advertises the host-side address. From inside the data plane that is
+`http://localhost:8081/api/public`, whatever port the host published.
 
 **Check:** the provider's health JSON comes back.
 
 That is a completed data exchange: catalog, negotiation, agreement, transfer
 and data pull, with both identities verified against the dataspace.
 
-## Step 4 — through the Industry Core Hub
+## Step 5 — through the Industry Core Hub
 
-With step 3 passing, the same exchange can be driven from the UI at
-`http://localhost:8090`: share a part twin from the provider and consume it
-from the consumer. This adds Digital Twin Registry registration and submodel
+With step 4 passing, the same exchange can be driven from the UI at
+`http://localhost:8090` (or whatever `ICH_FRONTEND_PORT` is set to): share a
+part twin from the provider and consume it from the consumer. This is the one
+step that does need a published port, since a browser cannot reach into the
+compose network. This adds Digital Twin Registry registration and submodel
 dispatch on top of the connector plumbing, which is why it is worth leaving
 until the raw exchange works.
 

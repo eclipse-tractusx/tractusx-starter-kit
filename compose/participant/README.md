@@ -70,6 +70,12 @@ file is complete, so the second line above will not start a half-configured
 stack. Already running this dataspace elsewhere? Copy those values over with
 `./generate-env.sh --from /path/to/that/.env` instead of retyping them.
 
+No dataspace to join yet? `./generate-env.sh --demo` fills the operator-issued
+values with unreachable dummies, which is enough to start the stack and look at
+the user interface. It cannot exchange data, and the flag explains why. For a
+dataspace that works end to end without an operator, use the configurator's
+self-contained Compose target instead.
+
 Watch it come up:
 
 ```bash
@@ -102,9 +108,15 @@ Stop and discard the databases (Vault keeps nothing either way):
 docker compose --env-file .env down -v
 ```
 
-To take it further than a healthy stack — fetching a partner's catalog,
-then negotiating a contract and transferring data between two local
-participants — follow [TESTING.md](TESTING.md).
+Once the stack is healthy, run one complete data exchange against your own
+connector — catalog, negotiation, agreement, transfer and data pull:
+
+```bash
+./exchange-test.py            # --in-cluster if published ports do not work
+```
+
+For the rest — fetching a partner's catalog, and an exchange between two
+local participants — follow [TESTING.md](TESTING.md).
 
 ## Configuration
 
@@ -185,9 +197,41 @@ dataspace endpoint and no password has a default, so a missing value stops
 the stack instead of quietly connecting to the wrong dataspace. Run
 `./generate-env.sh`, which lists what is still unset.
 
-**Ports already in use.** All ten published ports bind to `127.0.0.1`. If
-something local already holds 5432, 8080 or 8081, stop it or change the host
-side of the mapping.
+**`password authentication failed for user "dtr"` (or `edc`, or `ichub`).** The
+database volume outlives `.env`. Role passwords are set only when the volume is
+first created, so a regenerated `.env` no longer matches what is stored in it.
+Discard the volume with `docker compose down -v` and start again.
+`generate-env.sh` warns when it spots this.
+
+**`vault-init` exits 3 with `curl (no such package)`.** `vault-init` and
+`edc-seed` install `curl`, `jq` and `openssl` with `apk` when they start, so
+both need to reach Alpine's package mirrors. A mirror outage or a proxy that
+blocks `dl-cdn.alpinelinux.org` leaves the stack unable to start, with the
+Digital Twin Registry failing afterwards for want of its credentials. Retry
+once the mirrors are reachable.
+
+**Ports already in use.** Published ports bind to `127.0.0.1`, and
+`generate-env.sh` moves any that are already taken, writing the chosen value
+into `.env` and printing the final map. Set one yourself to pin it.
+
+**A request to a published port hangs and returns nothing.** The connection is
+accepted and then no bytes come back, on every published port, while
+`docker compose ps` shows every service healthy. The stack is fine: the host
+cannot route into the container network. Confirm it with a container that has
+nothing to do with this stack:
+
+```bash
+docker run -d --name porttest -p 127.0.0.1:19901:80 nginx:alpine
+curl -sv --max-time 5 localhost:19901 2>&1 | tail -3
+docker rm -f porttest
+```
+
+If that hangs too, it is the host's Docker networking, not this profile.
+Everything in [TESTING.md](TESTING.md) is written to run through
+`docker compose exec`, so it all works anyway; `./exchange-test.py
+--in-cluster` does the same for the exchange test. Only the Industry Core Hub
+UI genuinely needs a published port, because a browser cannot reach into the
+compose network.
 
 ## NOTICE
 

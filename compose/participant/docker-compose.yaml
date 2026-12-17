@@ -54,6 +54,7 @@ networks:
     driver: bridge
 
 volumes:
+  ich-config:
   postgres-data:
   ich-submodels:
   ich-logs:
@@ -78,7 +79,10 @@ services:
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:5432:5432"
+      # 5432 is often already taken by a postgres on the host; override with
+      # POSTGRES_HOST_PORT. Nothing in the stack uses this: every service
+      # reaches the database as postgres:5432 over participant-net.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
@@ -117,7 +121,7 @@ services:
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:8200:8200"
+      - "127.0.0.1:${VAULT_HOST_PORT:-8200}:8200"
     environment:
       VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-root}
       VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
@@ -185,10 +189,10 @@ services:
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:8080:8080"   # default / health
-      - "127.0.0.1:8081:8081"   # management API
-      - "127.0.0.1:8083:8083"   # control (used by the data plane)
-      - "127.0.0.1:8084:8084"   # DSP protocol
+      - "127.0.0.1:${EDC_CP_HOST_PORT:-8080}:8080"        # default / health
+      - "127.0.0.1:${EDC_MGMT_HOST_PORT:-8081}:8081"      # management API
+      - "127.0.0.1:${EDC_CP_CONTROL_HOST_PORT:-8083}:8083" # control (used by the data plane)
+      - "127.0.0.1:${EDC_DSP_HOST_PORT:-8084}:8084"       # DSP protocol
     depends_on:
       postgres:
         condition: service_healthy
@@ -282,8 +286,8 @@ services:
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:8185:8081"   # public data transfer
-      - "127.0.0.1:8186:8084"   # control
+      - "127.0.0.1:${EDC_DP_PUBLIC_HOST_PORT:-8185}:8081"  # public data transfer
+      - "127.0.0.1:${EDC_DP_CONTROL_HOST_PORT:-8186}:8084" # control
     depends_on:
       vault-init:
         condition: service_completed_successfully
@@ -353,7 +357,7 @@ services:
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:4243:4243"
+      - "127.0.0.1:${DTR_HOST_PORT:-4243}:4243"
     # Authentication off, via the "local" Spring profile. This image ignores
     # SPRING_PROFILES_ACTIVE, so it has to come in as a CLI argument — the same
     # thing the Helm chart does when authentication is disabled.
@@ -389,14 +393,43 @@ services:
   # ---------------------------------------------------------------------------
   # Industry Core Hub — backend
   # ---------------------------------------------------------------------------
+  # kics-scan ignore-block (Healthcheck Not Set: this job exits when done)
+  ichub-config:
+    image: ${ICH_BACKEND_IMAGE:-tractusx/industry-core-hub-backend:0.6.0-rc1}
+    container_name: ichub-config
+    <<: *hardening
+    cap_add:
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    networks:
+      - participant-net
+    entrypoint: ["python3", "/template/render-config.py"]
+    volumes:
+      - ./config/ichub:/template:ro
+      - ich-config:/out
+    environment:
+      BPN: ${BPN:?set BPN to the Business Partner Number issued for this participant}
+      ICH_API_KEY: ${ICH_API_KEY:?set ICH_API_KEY in the env file}
+      ICH_DB_PASSWORD: ${ICH_DB_PASSWORD:?set ICH_DB_PASSWORD in the env file}
+      EDC_MGMT_API_KEY: ${EDC_MGMT_API_KEY:?set EDC_MGMT_API_KEY in the env file}
+      EDC_DATAPLANE_PUBLIC_URL: ${EDC_DATAPLANE_PUBLIC_URL:-http://localhost:8185}
+      DISCOVERY_URL: ${DISCOVERY_URL:?set DISCOVERY_URL in the env file}
+      CENTRAL_IDP_URL: ${CENTRAL_IDP_URL:?set CENTRAL_IDP_URL in the env file}
+      ICH_OAUTH_CLIENT_ID: ${ICH_OAUTH_CLIENT_ID:?set ICH_OAUTH_CLIENT_ID in the env file}
+      ICH_OAUTH_CLIENT_SECRET: ${ICH_OAUTH_CLIENT_SECRET:?set ICH_OAUTH_CLIENT_SECRET in the env file}
+    restart: "no"
+
   ich-backend:
     <<: *hardening
     image: ${ICH_BACKEND_IMAGE:-tractusx/industry-core-hub-backend:0.6.0-rc1}
     restart: unless-stopped
     networks: [participant-net]
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${ICH_BACKEND_HOST_PORT:-8000}:8000"
     depends_on:
+      ichub-config:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       dtr:
@@ -406,7 +439,7 @@ services:
     volumes:
       - ich-submodels:/industry-core-hub/data/submodels
       - ich-logs:/industry-core-hub/logs
-      - ./config/ichub:/industry-core-hub/config:ro
+      - ich-config:/industry-core-hub/config:ro
     environment:
       # Substituted into the mounted configuration.yml, so no secret is written
       # into a file in this repository.
