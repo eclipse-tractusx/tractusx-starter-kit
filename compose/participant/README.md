@@ -60,13 +60,15 @@ authentication. There is no offline mode.
 
 ```bash
 cd compose/participant
-cp .env.example .env
-./generate-env.sh          # random values for the local-only secrets
+./generate-env.sh          # creates .env, fills the local-only secrets
 $EDITOR .env               # fill in what your operator issued
-docker compose --env-file .env up -d
+./generate-env.sh && docker compose up -d
 ```
 
-`generate-env.sh` lists whatever is still missing when it finishes.
+`generate-env.sh` names whatever is still missing and exits non-zero until the
+file is complete, so the second line above will not start a half-configured
+stack. Already running this dataspace elsewhere? Copy those values over with
+`./generate-env.sh --from /path/to/that/.env` instead of retyping them.
 
 Watch it come up:
 
@@ -192,5 +194,6 @@ side of the mapping.
 This work is licensed under the [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
 
 - SPDX-License-Identifier: CC-BY-4.0
+- SPDX-FileCopyrightText: 2026 Capgemini Engineering Deutschland S.A.S. & Co. KG
 - SPDX-FileCopyrightText: 2026 Contributors to the Eclipse Foundation
 - Source URL: https://github.com/eclipse-tractusx/tractusx-starter-kit

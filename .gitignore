@@ -25,3 +25,6 @@ __pycache__/
 # Local compose environment files: these hold dataspace credentials.
 .env
 !.env.example
+# A dummy-filled env starts the stack but cannot reach any dataspace, and the
+# health checks still report healthy. Useful locally, misleading if shipped.
+.env.demo

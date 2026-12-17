@@ -17,22 +17,34 @@ they are far easier to read one layer at a time.
 ./generate-env.sh
 ```
 
-This generates the six local-only secrets (database passwords and API keys,
+If you already run this dataspace somewhere else, copy the operator-issued
+values straight across instead of retyping them:
+
+```bash
+./generate-env.sh --from /path/to/that/deployment/.env
+```
+
+Either way it generates the six local-only secrets (database passwords and API keys,
 which only ever travel inside the compose network) and then lists the values
 you must get from your dataspace operator:
 
 ```
-BPN  SSI_HOST  OAUTH_TOKEN_URL  CREDENTIALSERVICE_URL  TRUSTED_ISSUER
-BDRS_URL  DISCOVERY_URL  CENTRAL_IDP_URL
+BPN  SSI_HOST  TRUSTED_ISSUER  BDRS_URL  DISCOVERY_URL  CENTRAL_IDP_URL
 EDC_OAUTH_CLIENT_SECRET  ICH_OAUTH_CLIENT_ID  ICH_OAUTH_CLIENT_SECRET
 ```
 
-Fill those in by hand, then run `./generate-env.sh` again.
+Fill those in by hand, then run `./generate-env.sh` again. The second run
+derives `OAUTH_TOKEN_URL` and `CREDENTIALSERVICE_URL` from `SSI_HOST` and
+`BPN`, so you never have to base64 your own BPN.
 
-**Check:** it reports `(nothing — .env looks complete)`.
+**Check:** it reports `(nothing — .env looks complete)` and exits 0. While
+anything is still missing it exits 1 and names what, so
+`./generate-env.sh && docker compose up -d` is safe to chain.
 
-Nothing has a default. A missing value stops the stack rather than quietly
-connecting to the wrong dataspace or seeding a guessable password.
+Nothing has a default and nothing ships a placeholder value: the keys in
+`.env.example` are empty on purpose, so `docker compose up` stops and names
+every unfilled one rather than starting against a host that does not exist.
+Do not paste the example values out of the comments.
 
 ## Step 1 — start one participant
 
@@ -295,5 +307,6 @@ disk, so it is reseeded by `vault-init` on every start.
 This work is licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
 
 - SPDX-License-Identifier: CC-BY-4.0
+- SPDX-FileCopyrightText: 2026 Capgemini Engineering Deutschland S.A.S. & Co. KG
 - SPDX-FileCopyrightText: 2026 Contributors to the Eclipse Foundation
 - Source URL: https://github.com/eclipse-tractusx/tractusx-starter-kit/blob/main/compose/participant/TESTING.md

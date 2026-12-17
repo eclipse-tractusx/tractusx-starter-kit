@@ -1,5 +1,6 @@
 #!/bin/sh
 #################################################################################
+# Copyright (c) 2026 Capgemini Engineering Deutschland S.A.S. & Co. KG
 # Copyright (c) 2026 Contributors to the Eclipse Foundation
 #
 # See the NOTICE file(s) distributed with this work for additional
