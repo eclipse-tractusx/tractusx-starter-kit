@@ -134,7 +134,7 @@ def discover_policies():
     found = []
     status = 0
     for attempt in range(1, ATTEMPTS + 1):
-        status, payload = call("/v3/policydefinitions/request", {
+        status, payload = call("/v4/policydefinitions/request", {
             "@context": {"@vocab": "https://w3id.org/edc/v0.0.1/ns/"},
             "@type": "QuerySpec", "limit": 1000})
         if status == 200 and isinstance(payload, list):
@@ -189,10 +189,10 @@ if __name__ == "__main__":
     else:
         access_id, usage_id = discover_policies()
 
-    if call("/v3/assets/%s" % ASSET_ID)[0] == 200:
+    if call("/v4/assets/%s" % ASSET_ID)[0] == 200:
         log("Asset %s already exists -- skipping." % ASSET_ID)
     else:
-        create("/v3/assets", {
+        create("/v4/assets", {
             "@context": {"@vocab": "https://w3id.org/edc/v0.0.1/ns/",
                          "edc": "https://w3id.org/edc/v0.0.1/ns/",
                          "dct": "http://purl.org/dc/terms/",
@@ -209,10 +209,10 @@ if __name__ == "__main__":
                             "proxyBody": "true"},
         }, "DTR asset")
 
-    if call("/v3/contractdefinitions/%s" % CONTRACT_ID)[0] == 200:
+    if call("/v4/contractdefinitions/%s" % CONTRACT_ID)[0] == 200:
         log("Contract def %s already exists -- skipping." % CONTRACT_ID)
     else:
-        create("/v3/contractdefinitions", {
+        create("/v4/contractdefinitions", {
             "@context": {"@vocab": "https://w3id.org/edc/v0.0.1/ns/",
                          "edc": "https://w3id.org/edc/v0.0.1/ns/"},
             "@id": CONTRACT_ID,

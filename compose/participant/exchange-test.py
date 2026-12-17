@@ -121,7 +121,7 @@ def one_of(value):
 
 
 print("catalog  ...", end=" ", flush=True)
-catalog = call("/v3/catalog/request", {
+catalog = call("/v4/catalog/request", {
     "@context": CTX, "@type": "CatalogRequest", "counterPartyId": BPN,
     "counterPartyAddress": DSP, "protocol": "dataspace-protocol-http"})
 datasets = catalog.get("dcat:dataset") or []
@@ -137,10 +137,10 @@ policy["odrl:target"] = {"@id": chosen["@id"]}
 policy["odrl:assigner"] = {"@id": BPN}
 
 print("negotiate...", end=" ", flush=True)
-negotiation = call("/v3/contractnegotiations", {
+negotiation = call("/v4/contractnegotiations", {
     "@context": CTX, "@type": "ContractRequest", "counterPartyAddress": DSP,
     "protocol": "dataspace-protocol-http", "policy": policy})
-state, record = await_state("/v3/contractnegotiations/" + negotiation["@id"],
+state, record = await_state("/v4/contractnegotiations/" + negotiation["@id"],
                             ("FINALIZED", "TERMINATED"), "negotiation")
 if state != "FINALIZED":
     sys.exit("negotiation %s: %s" % (state, record.get("errorDetail")))
@@ -148,11 +148,11 @@ agreement = record["contractAgreementId"]
 print("FINALIZED, agreement %s" % agreement)
 
 print("transfer ...", end=" ", flush=True)
-transfer = call("/v3/transferprocesses", {
-    "@context": CTX, "@type": "TransferRequestDto", "connectorId": BPN,
+transfer = call("/v4/transferprocesses", {
+    "@context": CTX, "@type": "TransferRequest", "connectorId": BPN,
     "counterPartyAddress": DSP, "contractId": agreement,
     "protocol": "dataspace-protocol-http", "transferType": "HttpData-PULL"})
-state, record = await_state("/v3/transferprocesses/" + transfer["@id"],
+state, record = await_state("/v4/transferprocesses/" + transfer["@id"],
                             ("STARTED", "COMPLETED", "TERMINATED"), "transfer")
 if state == "TERMINATED":
     sys.exit("transfer TERMINATED: %s" % record.get("errorDetail"))
@@ -160,7 +160,10 @@ print(state)
 
 # Only the consumer side of a transfer has an EDR, so ask the EDR store
 # rather than filtering transfer processes.
-entries = call("/v3/edrs/request", {"@context": CTX, "offset": 0, "limit": 50})
+# The EDR endpoints are a Tractus-X addition and exist only at v3 -- /v4/edrs
+# is a 404 on 0.13.0 -- so these two calls stay on v3 while the rest moved to v4.
+entries = call("/v3/edrs/request", {"@context": CTX, "@type": "QuerySpec",
+                                   "offset": 0, "limit": 50})
 match = [e for e in entries
          if (e.get("transferProcessId") or e.get("@id")) == transfer["@id"]]
 if not match:

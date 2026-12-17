@@ -25,9 +25,10 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Recorded connector management-API response, used as a fixture by the
-# participant profile's policy-selector test. JSON cannot carry a comment
-# header, so it is annotated here.
+# Recorded connector management-API responses, used as fixtures by the
+# participant profile's policy-selector test: the same policies as Management
+# API v3 and v4 each return them. JSON cannot carry a comment header, so they
+# are annotated here.
 [[annotations]]
 path = "compose/participant/edc-seed/testdata/**"
 precedence = "aggregate"

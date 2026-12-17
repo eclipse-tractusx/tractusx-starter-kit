@@ -112,7 +112,7 @@ some hosts cannot reach those at all:
 
 ```bash
 KEY=$(grep -m1 ^EDC_MGMT_API_KEY= .env | cut -d= -f2-)
-M=http://localhost:8081/management/v3        # inside the container
+M=http://localhost:8081/management/v4        # inside the container
 
 P() { docker compose exec -T edc-controlplane wget -qO- \
         --header="X-Api-Key: $KEY" --header='Content-Type: application/json' \
@@ -123,11 +123,13 @@ G() { docker compose exec -T edc-controlplane wget -qO- \
 
 ```bash
 P contractdefinitions/request \
-  '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},"offset":0,"limit":50}' \
+  '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
+    "@type":"QuerySpec","offset":0,"limit":50}' \
   | jq -r '.[]["@id"]'
 ```
 
-The management API rejects an empty `{}` body: these endpoints need a QuerySpec.
+Management API v4 rejects an empty `{}` body and also requires the explicit
+`"@type"`: these endpoints need a complete QuerySpec.
 
 **Check:** `<your-BPN>-dtr-contract` is listed.
 
@@ -303,7 +305,7 @@ Core Hub.
 ```bash
 cd ../participant
 docker compose exec -T edc-controlplane wget -qO- \
-  --header="X-Api-Key: $KEY" http://localhost:8081/management/v3/dataplanes \
+  --header="X-Api-Key: $KEY" http://localhost:8081/management/v4/dataplanes \
   | jq -r '.[].url'
 ```
 
