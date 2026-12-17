@@ -137,7 +137,7 @@ The Industry Core Hub registers an access policy, a usage policy and a
 `DigitalTwinEventAPI` asset at startup, but not the `DigitalTwinRegistry` asset
 and contract definition that Catena-X discovery filters on. Without those, no
 partner can find your registry and the Industry Core Hub's own discovery view
-reports no registry for your BPN. `edc-seed/seed-dtr.sh` creates them.
+reports no registry for your BPN. `edc-seed/seed-dtr.py` creates them.
 
 It discovers the Industry Core Hub's policies by querying the connector and
 selecting on ODRL action, rather than by hardcoded id. The ids are content
@@ -148,7 +148,7 @@ hashes of the policy, with a qualifier segment added in Industry Core Hub
 Run the selector's tests, which need only `jq`:
 
 ```bash
-./edc-seed/test-seed-dtr.sh
+./edc-seed/test-seed-dtr.py
 ```
 
 ## Version pins
