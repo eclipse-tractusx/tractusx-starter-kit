@@ -24,3 +24,12 @@ SPDX-FileCopyrightText = [
   "2026 Catena-X Automotive Network e.V.",
 ]
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# Recorded connector management-API response, used as a fixture by the
+# participant profile's policy-selector test. JSON cannot carry a comment
+# header, so it is annotated here.
+[[annotations]]
+path = "compose/participant/edc-seed/testdata/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Contributors to the Eclipse Foundation"
+SPDX-License-Identifier = "Apache-2.0"

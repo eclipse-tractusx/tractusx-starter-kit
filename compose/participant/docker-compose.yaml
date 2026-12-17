@@ -1,0 +1,558 @@
+#################################################################################
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License, Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0.
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#################################################################################
+
+# Participant profile: everything one company needs to join a Tractus-X
+# dataspace that already exists.
+#
+#   cp .env.example .env    # then fill in the values your operator issued
+#   ./generate-env.sh       # or let this write .env with random local secrets
+#   docker compose --env-file .env up -d
+#
+# This profile assumes the dataspace already runs an IdentityHub, a BDRS and an
+# issuer. It does not start any of those. For a self-contained two-party
+# sandbox, use the Level 1 profile instead.
+#
+# NOT FOR PRODUCTION. Vault runs in dev mode with an in-memory root token, the
+# Digital Twin Registry runs with authentication disabled, and the Industry
+# Core Hub frontend runs with AUTH_ENABLED=false. Every published port is bound
+# to 127.0.0.1 so nothing is reachable from outside this machine.
+# Two KICS rules are suppressed for this file, by id:
+#
+#   ce76b7d0-9e77-464d-b86f-c5c48e03e22d  Container Capabilities Unrestricted
+#     Every service drops ALL capabilities. Four add back the minimum they
+#     cannot start without: postgres needs CHOWN/FOWNER/SETUID/SETGID for
+#     initdb, and the three alpine jobs need them for apk. The rule fires on
+#     the presence of cap_add regardless of what was dropped first.
+#
+#   698ed579-b239-4f8f-a388-baa4bcb13ef8  Healthcheck Not Set
+#     vault-init, ichub-seed and edc-seed are one-shot jobs that run to
+#     completion and exit. A healthcheck on them has nothing to report.
+#
+# kics-scan disable=ce76b7d0-9e77-464d-b86f-c5c48e03e22d,698ed579-b239-4f8f-a388-baa4bcb13ef8
+
+name: tractusx-participant
+
+networks:
+  participant-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  ich-submodels:
+  ich-logs:
+
+# Applied to every service: no process may gain more privileges than the one
+# that started it, and no Linux capability is granted unless a service adds it
+# back explicitly below.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL — one instance, three databases (edc / dtr / ichub)
+  # ---------------------------------------------------------------------------
+  postgres:
+    <<: *hardening
+    image: postgres:17.2-alpine
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+      POSTGRES_DB: postgres
+      EDC_DB_PASSWORD: ${EDC_DB_PASSWORD:?set EDC_DB_PASSWORD in the env file}
+      DTR_DB_PASSWORD: ${DTR_DB_PASSWORD:?set DTR_DB_PASSWORD in the env file}
+      ICH_DB_PASSWORD: ${ICH_DB_PASSWORD:?set ICH_DB_PASSWORD in the env file}
+    cap_add:
+      # initdb runs as root, chowns the data directory, then drops to the
+      # postgres user. Without these the first start fails.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # HashiCorp Vault — dev mode, holds the connector's keys and secrets.
+  #
+  # Pinned to the 1.14 line deliberately: it is the last Vault released under
+  # MPL-2.0. Later releases are BUSL-1.1, which an Eclipse Foundation project
+  # cannot redistribute.
+  # ---------------------------------------------------------------------------
+  vault:
+    <<: *hardening
+    image: hashicorp/vault:1.14.8
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:-root}
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+      VAULT_ADDR: "http://127.0.0.1:8200"
+      # Skip the entrypoint's setcap step, which needs CAP_SETFCAP, and the
+      # memory lock it enables, which needs CAP_IPC_LOCK. Dev mode keeps
+      # everything in memory and never writes secrets to disk, so there is
+      # nothing to protect from swap and no reason to grant either capability.
+      SKIP_SETCAP: "1"
+      VAULT_DISABLE_MLOCK: "true"
+    # Run as the image's own vault user rather than starting as root and
+    # stepping down with su-exec, which would need CAP_SETGID and CAP_SETUID.
+    # Dev mode stores everything in memory, so there is no data directory to
+    # own and nothing to persist — secrets are regenerated on every start by
+    # vault-init.
+    user: vault
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # Vault init — generates the connector's EC keypair, seeds secrets, exits.
+  # ---------------------------------------------------------------------------
+  # kics-scan ignore-block (Healthcheck Not Set: this job exits when done)
+  vault-init:
+    <<: *hardening
+    image: alpine:3.21
+    restart: "no"
+    networks: [participant-net]
+    depends_on:
+      vault:
+        condition: service_healthy
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-root}
+      BPN: ${BPN:?set BPN in the env file}
+      EDC_DB_PASSWORD: ${EDC_DB_PASSWORD}
+      DTR_DB_PASSWORD: ${DTR_DB_PASSWORD}
+      ICH_DB_PASSWORD: ${ICH_DB_PASSWORD}
+      EDC_MGMT_API_KEY: ${EDC_MGMT_API_KEY:?set EDC_MGMT_API_KEY in the env file}
+      EDC_OAUTH_CLIENT_SECRET: ${EDC_OAUTH_CLIENT_SECRET:?set EDC_OAUTH_CLIENT_SECRET to the secret your dataspace IdentityHub issued for this BPN}
+    cap_add:
+      # apk unpacks packages as root.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    volumes:
+      - ./vault/vault-init.sh:/vault-init.sh:ro
+    # alpine carries none of these: openssl generates the connector's keypair,
+    # jq JSON-escapes secret values that may contain quotes or backslashes, and
+    # curl talks to the Vault API.
+    entrypoint: ["sh", "-c", "apk add --no-cache curl jq openssl && sh /vault-init.sh"]
+
+  # ---------------------------------------------------------------------------
+  # Connector control plane
+  # ---------------------------------------------------------------------------
+  edc-controlplane:
+    <<: *hardening
+    image: tractusx/edc-controlplane-postgresql-hashicorp-vault:${EDC_VERSION:-0.13.0}
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:8080:8080"   # default / health
+      - "127.0.0.1:8081:8081"   # management API
+      - "127.0.0.1:8083:8083"   # control (used by the data plane)
+      - "127.0.0.1:8084:8084"   # DSP protocol
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault-init:
+        condition: service_completed_successfully
+    environment:
+      # Identity. EDC_PARTICIPANT_ID and EDC_IAM_ISSUER_ID must be the full
+      # did:web, not the bare BPN; TRACTUSX_EDC_PARTICIPANT_BPN is the bare BPN.
+      # SSI_HOST is the host serving the dataspace IdentityHub and is what
+      # points this stack at one dataspace rather than another, so it has no
+      # default.
+      EDC_PARTICIPANT_ID: "did:web:${SSI_HOST:?set SSI_HOST to the dataspace IdentityHub host}:${BPN}"
+      EDC_IAM_ISSUER_ID: "did:web:${SSI_HOST}:${BPN}"
+      TRACTUSX_EDC_PARTICIPANT_BPN: ${BPN}
+      # Mandatory since connector 0.13.0, and immutable once the database
+      # exists: changing it on an existing deployment orphans the stored
+      # participant context. The BPN is used rather than a generated UUID so
+      # the value is deterministic and nothing extra has to be persisted.
+      EDC_PARTICIPANT_CONTEXT_ID: ${BPN}
+      EDC_IAM_DID_WEB_USE_HTTPS: "true"
+
+      # The participant id in IdentityHub API paths is base64-encoded; the raw
+      # BPN yields no presentation and the counterparty rejects the handshake
+      # with 401. Build it as
+      #   https://<SSI_HOST>/api/presentation/v1/participants/$(printf %s "$BPN" | base64)
+      TX_EDC_IAM_DCP_CREDENTIALSERVICE_URL: "${CREDENTIALSERVICE_URL:?set CREDENTIALSERVICE_URL in the env file}"
+
+      # Plain OAuth2 client credentials against IdentityHub's STS.
+      # TX_EDC_IAM_STS_DIM_URL must stay unset: while it is present the
+      # connector selects the DIM STS client and ignores this block entirely.
+      EDC_IAM_STS_OAUTH_TOKEN_URL: "${OAUTH_TOKEN_URL:?set OAUTH_TOKEN_URL in the env file}"
+      EDC_IAM_STS_OAUTH_CLIENT_ID: "did:web:${SSI_HOST}:${BPN}"
+      EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: "edc/oauth-client-secret"
+
+      # The issuer's status-list controller content-negotiates: with Accept */*
+      # it serves the status list as a JWT, which the connector's revocation
+      # service parses as JSON and throws on, surfacing as a 500 on every DSP
+      # request. Ask for JSON explicitly.
+      EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE: "application/json"
+
+      # Trusted issuer. Note the hyphens: that is how the connector maps the
+      # config key `edc.iam.trusted-issuer.0-issuer.id`. The issuer usually
+      # publishes its DID on its own host, not on SSI_HOST, and this must match
+      # exactly or every credential is rejected as untrusted.
+      "EDC_IAM_TRUSTED-ISSUER_0-ISSUER_ID": "${TRUSTED_ISSUER:?set TRUSTED_ISSUER to the dataspace issuer DID}"
+
+      # BDRS (BPN-DID resolution), usually on its own host too.
+      TX_EDC_IAM_DCP_BDRS_SERVER_URL: "${BDRS_URL:?set BDRS_URL in the env file}"
+      TX_EDC_IAM_DCP_BDRS_CACHE_VALIDITY: "600"
+
+      WEB_HTTP_PORT: "8080"
+      WEB_HTTP_PATH: "/api"
+      WEB_HTTP_MANAGEMENT_PORT: "8081"
+      WEB_HTTP_MANAGEMENT_PATH: "/management"
+      WEB_HTTP_MANAGEMENT_AUTH_KEY: ${EDC_MGMT_API_KEY}
+      WEB_HTTP_CONTROL_PORT: "8083"
+      WEB_HTTP_CONTROL_PATH: "/control"
+      WEB_HTTP_PROTOCOL_PORT: "8084"
+      WEB_HTTP_PROTOCOL_PATH: "/api/v1/dsp"
+
+      # The public URL this connector advertises to counterparties. On a laptop
+      # the default is only reachable locally, so no partner can call back; set
+      # it to a publicly resolvable URL for real exchanges.
+      EDC_DSP_CALLBACK_ADDRESS: "${EDC_DSP_CALLBACK_ADDRESS:-http://localhost:8084/api/v1/dsp}"
+
+      EDC_DATASOURCE_DEFAULT_URL: "jdbc:postgresql://postgres:5432/edc"
+      EDC_DATASOURCE_DEFAULT_USER: "edc"
+      EDC_DATASOURCE_DEFAULT_PASSWORD: ${EDC_DB_PASSWORD}
+
+      OTEL_JAVAAGENT_ENABLED: "false"
+      EDC_VAULT_HASHICORP_URL: "http://vault:8200"
+      EDC_VAULT_HASHICORP_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-root}
+      EDC_VAULT_HASHICORP_TIMEOUT_SECONDS: "30"
+      EDC_VAULT_HASHICORP_HEALTH_CHECK_ENABLED: "true"
+      EDC_VAULT_HASHICORP_HEALTH_CHECK_STANDBY_OK: "true"
+      EDC_VAULT_HASHICORP_API_SECRET_PATH: "/v1/secret"
+      EDC_VAULT_HASHICORP_API_HEALTH_CHECK_PATH: "/v1/sys/health"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/check/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+  # ---------------------------------------------------------------------------
+  # Connector data plane
+  # ---------------------------------------------------------------------------
+  edc-dataplane:
+    <<: *hardening
+    image: tractusx/edc-dataplane-hashicorp-vault:${EDC_VERSION:-0.13.0}
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:8185:8081"   # public data transfer
+      - "127.0.0.1:8186:8084"   # control
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      edc-controlplane:
+        condition: service_healthy
+    environment:
+      EDC_PARTICIPANT_ID: "did:web:${SSI_HOST}:${BPN}"
+      EDC_IAM_ISSUER_ID: "did:web:${SSI_HOST}:${BPN}"
+      EDC_IAM_DID_WEB_USE_HTTPS: "true"
+      EDC_PARTICIPANT_CONTEXT_ID: ${BPN}
+      TX_EDC_IAM_DCP_CREDENTIALSERVICE_URL: "${CREDENTIALSERVICE_URL}"
+      EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE: "application/json"
+
+      # Required by StsClientConfigurationExtension; mirrors the control plane.
+      EDC_IAM_STS_OAUTH_TOKEN_URL: "${OAUTH_TOKEN_URL}"
+      EDC_IAM_STS_OAUTH_CLIENT_ID: "did:web:${SSI_HOST}:${BPN}"
+      EDC_IAM_STS_OAUTH_CLIENT_SECRET_ALIAS: "edc/oauth-client-secret"
+
+      WEB_HTTP_PORT: "8080"
+      WEB_HTTP_PATH: "/api"
+      WEB_HTTP_PUBLIC_PORT: "8081"
+      WEB_HTTP_PUBLIC_PATH: "/api/public"
+      WEB_HTTP_CONTROL_PORT: "8084"
+      WEB_HTTP_CONTROL_PATH: "/api/control"
+
+      TX_EDC_DPF_CONSUMER_PROXY_AUTH_APIKEY: ${EDC_MGMT_API_KEY}
+
+      # Self-registration: where this data plane tells the control plane to
+      # reach it, and where it finds the control plane's registry.
+      EDC_CONTROL_ENDPOINT: "http://edc-dataplane:8084/api/control"
+      EDC_DPF_SELECTOR_URL: "http://edc-controlplane:8083/control/v1/dataplanes"
+
+      # Token signing keys, resolved from Vault by alias.
+      EDC_TRANSFER_PROXY_TOKEN_SIGNER_PRIVATEKEY_ALIAS: "edc/private_key_${BPN}"
+      EDC_TRANSFER_PROXY_TOKEN_VERIFIER_PUBLICKEY_ALIAS: "edc/public_key_${BPN}"
+
+      EDC_DATASOURCE_DEFAULT_URL: "jdbc:postgresql://postgres:5432/edc"
+      EDC_DATASOURCE_DEFAULT_USER: "edc"
+      EDC_DATASOURCE_DEFAULT_PASSWORD: ${EDC_DB_PASSWORD}
+
+      # Base URL returned to consumers inside EDR tokens.
+      EDC_DATAPLANE_API_PUBLIC_BASEURL: "${EDC_DATAPLANE_PUBLIC_URL:-http://localhost:8185}/api/public"
+
+      OTEL_JAVAAGENT_ENABLED: "false"
+      EDC_VAULT_HASHICORP_URL: "http://vault:8200"
+      EDC_VAULT_HASHICORP_TOKEN: ${VAULT_DEV_ROOT_TOKEN_ID:-root}
+      EDC_VAULT_HASHICORP_TIMEOUT_SECONDS: "30"
+      EDC_VAULT_HASHICORP_HEALTH_CHECK_ENABLED: "true"
+      EDC_VAULT_HASHICORP_HEALTH_CHECK_STANDBY_OK: "true"
+      EDC_VAULT_HASHICORP_API_SECRET_PATH: "/v1/secret"
+      EDC_VAULT_HASHICORP_API_HEALTH_CHECK_PATH: "/v1/sys/health"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/check/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+  # ---------------------------------------------------------------------------
+  # Digital Twin Registry
+  # ---------------------------------------------------------------------------
+  dtr:
+    <<: *hardening
+    image: tractusx/sldt-digital-twin-registry:0.9.0
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:4243:4243"
+    # Authentication off, via the "local" Spring profile. This image ignores
+    # SPRING_PROFILES_ACTIVE, so it has to come in as a CLI argument — the same
+    # thing the Helm chart does when authentication is disabled.
+    command: ["--spring.profiles.active=local"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/dtr"
+      SPRING_DATASOURCE_USERNAME: "dtr"
+      SPRING_DATASOURCE_PASSWORD: ${DTR_DB_PASSWORD}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
+      SPRING_SQL_INIT_PLATFORM: "pg"
+      # Required even with authentication disabled: without them, POST
+      # /api/v3/shell-descriptors returns 500 because the granular
+      # access-control filter runs with a null configuration.
+      REGISTRY_USE_GRANULAR_ACCESS_CONTROL: "false"
+      REGISTRY_GRANULAR_ACCESS_CONTROL_FETCH_SIZE: "500"
+      REGISTRY_IDM_OWNING_TENANT_ID: ${BPN}
+      REGISTRY_IDM_IDENTITY_PROVIDER: "keycloak"
+      REGISTRY_IDM_PUBLIC_CLIENT_ID: "default-client"
+      REGISTRY_IDM_INTERNAL_CLIENT_ID: "default-client"
+      REGISTRY_EXTERNAL_SUBJECT_ID_WILDCARD_PREFIX: "PUBLIC_READABLE"
+      REGISTRY_EXTERNAL_SUBJECT_ID_WILDCARD_ALLOWED_TYPES: "manufacturerPartId,digitalTwinType"
+      SERVER_PORT: "4243"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4243/actuator/health/readiness || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  # ---------------------------------------------------------------------------
+  # Industry Core Hub — backend
+  # ---------------------------------------------------------------------------
+  ich-backend:
+    <<: *hardening
+    image: ${ICH_BACKEND_IMAGE:-tractusx/industry-core-hub-backend:0.6.0-rc1}
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dtr:
+        condition: service_healthy
+      vault-init:
+        condition: service_completed_successfully
+    volumes:
+      - ich-submodels:/industry-core-hub/data/submodels
+      - ich-logs:/industry-core-hub/logs
+      - ./config/ichub:/industry-core-hub/config:ro
+    environment:
+      # Substituted into the mounted configuration.yml, so no secret is written
+      # into a file in this repository.
+      BPN: ${BPN}
+      ICH_DB_PASSWORD: ${ICH_DB_PASSWORD}
+      ICH_API_KEY: ${ICH_API_KEY:?set ICH_API_KEY in the env file}
+      EDC_MGMT_API_KEY: ${EDC_MGMT_API_KEY}
+      DISCOVERY_URL: ${DISCOVERY_URL:?set DISCOVERY_URL in the env file}
+      CENTRAL_IDP_URL: ${CENTRAL_IDP_URL:?set CENTRAL_IDP_URL in the env file}
+      ICH_OAUTH_CLIENT_ID: ${ICH_OAUTH_CLIENT_ID:?set ICH_OAUTH_CLIENT_ID in the env file}
+      ICH_OAUTH_CLIENT_SECRET: ${ICH_OAUTH_CLIENT_SECRET:?set ICH_OAUTH_CLIENT_SECRET in the env file}
+      EDC_DATAPLANE_PUBLIC_URL: ${EDC_DATAPLANE_PUBLIC_URL:-http://localhost:8185}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/docs').status==200 else 1)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+
+  # ---------------------------------------------------------------------------
+  # Industry Core Hub — frontend
+  # ---------------------------------------------------------------------------
+  ich-frontend:
+    <<: *hardening
+    image: ${ICH_FRONTEND_IMAGE:-tractusx/industry-core-hub-frontend:0.6.0-rc1}
+    restart: unless-stopped
+    networks: [participant-net]
+    ports:
+      - "127.0.0.1:${ICH_FRONTEND_PORT:-8090}:8080"
+    depends_on:
+      ich-backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # These names must match the frontend's runtime injector
+    # (scripts/inject-dynamic-env.sh), which rewrites placeholders in the
+    # shipped index.html at container start. An unset or empty variable leaves
+    # the placeholder in place.
+    environment:
+      VITE_BACKEND_URL: "${ICH_BACKEND_PUBLIC_URL:-http://localhost:8000/v1}"
+      ICHUB_BACKEND_URL: "${ICH_BACKEND_PUBLIC_URL:-http://localhost:8000/v1}"
+      REQUIRE_HTTPS_URL_PATTERN: "false"
+      API_TIMEOUT: "300000"
+      API_RETRY_ATTEMPTS: "3"
+      API_KEY_HEADER: "X-Api-Key"
+      ENABLE_API_KEY_ROTATION: "false"
+      API_KEY_EXPIRY_WARNING_DAYS: "30"
+
+      AUTH_ENABLED: "false"
+      AUTH_PROVIDER: "none"
+      AUTH_SESSION_TIMEOUT: "3600"
+      AUTH_RENEW_TOKEN_MIN_VALIDITY: "30"
+      AUTH_LOGOUT_REDIRECT_URI: ""
+      KEYCLOAK_URL: ""
+      KEYCLOAK_REALM: ""
+      KEYCLOAK_CLIENT_ID: ""
+      KEYCLOAK_ON_LOAD: "check-sso"
+      KEYCLOAK_CHECK_LOGIN_IFRAME: "false"
+      KEYCLOAK_SILENT_CHECK_SSO_REDIRECT_URI: ""
+      KEYCLOAK_PKCE_METHOD: "S256"
+      KEYCLOAK_ENABLE_LOGGING: "false"
+      KEYCLOAK_MIN_VALIDITY: "30"
+      KEYCLOAK_CHECK_LOGIN_IFRAME_INTERVAL: "5"
+      KEYCLOAK_FLOW: "standard"
+
+      APP_ENVIRONMENT: "${APP_ENVIRONMENT:-local}"
+      APP_VERSION: "${APP_VERSION:-0.6.0-rc1}"
+      UI_THEME: "dark"
+      UI_LOCALE: "en"
+      UI_COMPACT_MODE: "false"
+      ENABLE_ADVANCED_LOGGING: "false"
+      ENABLE_PERFORMANCE_MONITORING: "false"
+      ENABLE_DEV_TOOLS: "false"
+      NOTIFICATIONS_POLL_INTERVAL: "30000"
+
+      PARTICIPANT_ID: ${BPN}
+
+      GOVERNANCE_CONFIG: "[]"
+      DTR_POLICIES_CONFIG: "[]"
+      PCF_EXCHANGE_POLICIES_CONFIG: "[]"
+      CCM_POLICY_GOVERNANCE: "[]"
+
+  # ---------------------------------------------------------------------------
+  # One-shot: repair the Industry Core Hub's own legal-entity row.
+  #
+  # On a fresh database the backend inserts legal_entity(id=1) with whatever
+  # BPN it sees at first-request time. If that was empty, every later
+  # catalog-part-twin registration fails validation on an empty reference key.
+  # This waits for the table, then fills in the BPN only when it is missing, so
+  # a healthy database is left alone.
+  # ---------------------------------------------------------------------------
+  # kics-scan ignore-block (Healthcheck Not Set: this job exits when done)
+  ichub-seed:
+    <<: *hardening
+    image: postgres:17.2-alpine
+    restart: "no"
+    networks: [participant-net]
+    depends_on:
+      ich-backend:
+        condition: service_started
+    environment:
+      BPN: ${BPN}
+      ICH_DB_PASSWORD: ${ICH_DB_PASSWORD}
+    cap_add:
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    volumes:
+      - ./postgres/seed-ichub.sh:/seed-ichub.sh:ro
+    entrypoint: ["sh", "/seed-ichub.sh"]
+
+  # ---------------------------------------------------------------------------
+  # One-shot: advertise this participant's Digital Twin Registry in the
+  # connector's catalog, so partners can discover it through the standard
+  # Catena-X flow. The Industry Core Hub creates a DigitalTwinEventAPI asset
+  # but not the DigitalTwinRegistry asset and contract that discovery filters
+  # on, so they are created here. Safe to re-run.
+  # ---------------------------------------------------------------------------
+  # kics-scan ignore-block (Healthcheck Not Set: this job exits when done)
+  edc-seed:
+    <<: *hardening
+    # alpine, not a curl image, because the script needs jq to read the
+    # connector's JSON-LD policy response.
+    image: alpine:3.21
+    restart: "no"
+    networks: [participant-net]
+    depends_on:
+      ich-backend:
+        condition: service_started
+      edc-controlplane:
+        condition: service_healthy
+    environment:
+      EDC_MGMT_URL: http://edc-controlplane:8081/management
+      EDC_MGMT_API_KEY: ${EDC_MGMT_API_KEY}
+      BPN: ${BPN}
+      DTR_BASE_URL: ${DTR_BASE_URL:-http://dtr:4243/api/v3}
+    cap_add:
+      # apk unpacks packages as root.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    volumes:
+      - ./edc-seed/seed-dtr.sh:/seed-dtr.sh:ro
+    entrypoint: ["sh", "-c", "apk add --no-cache curl jq && sh /seed-dtr.sh"]

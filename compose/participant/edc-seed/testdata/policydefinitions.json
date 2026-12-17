@@ -1,0 +1,196 @@
+[
+    {
+        "@id": "ichub:policy:OCb9D8FRNaBMqyOe8XjFdQ",
+        "@type": "PolicyDefinition",
+        "createdAt": 1796998475870,
+        "policy": {
+            "@id": "8714ca92-21d5-4670-a440-634b3c1623dd",
+            "@type": "odrl:Set",
+            "odrl:permission": {
+                "odrl:action": {
+                    "@id": "https://w3id.org/catenax/2025/9/policy/access"
+                },
+                "odrl:constraint": {
+                    "odrl:leftOperand": {
+                        "@id": "https://w3id.org/catenax/2025/9/policy/Membership"
+                    },
+                    "odrl:operator": {
+                        "@id": "odrl:eq"
+                    },
+                    "odrl:rightOperand": "active"
+                }
+            },
+            "odrl:prohibition": [],
+            "odrl:obligation": []
+        },
+        "@context": {
+            "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+            "edc": "https://w3id.org/edc/v0.0.1/ns/",
+            "odrl": "http://www.w3.org/ns/odrl/2/"
+        }
+    },
+    {
+        "@id": "ichub:policy:MkPOP6vWNyueWbk5Nz_5iA",
+        "@type": "PolicyDefinition",
+        "createdAt": 1796998476247,
+        "policy": {
+            "@id": "14d5d126-d376-4f60-9c33-4f0ab8a4e19a",
+            "@type": "odrl:Set",
+            "odrl:permission": {
+                "odrl:action": {
+                    "@id": "odrl:use"
+                },
+                "odrl:constraint": {
+                    "odrl:and": [
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/FrameworkAgreement"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:eq"
+                            },
+                            "odrl:rightOperand": "DataExchangeGovernance:1.0"
+                        },
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/Membership"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:eq"
+                            },
+                            "odrl:rightOperand": "active"
+                        },
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/UsagePurpose"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:isAnyOf"
+                            },
+                            "odrl:rightOperand": "cx.core.digitalTwinRegistry:1"
+                        }
+                    ]
+                }
+            },
+            "odrl:prohibition": [],
+            "odrl:obligation": []
+        },
+        "@context": {
+            "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+            "edc": "https://w3id.org/edc/v0.0.1/ns/",
+            "odrl": "http://www.w3.org/ns/odrl/2/"
+        }
+    },
+    {
+        "@id": "ichub:policy:dtr:Q07kAv_geIs8t3322pm2zQ",
+        "@type": "PolicyDefinition",
+        "createdAt": 1796998476584,
+        "policy": {
+            "@id": "97f9a27e-a5d6-4b16-a67a-ebee2a20b10f",
+            "@type": "odrl:Set",
+            "odrl:permission": {
+                "odrl:action": {
+                    "@id": "https://w3id.org/catenax/2025/9/policy/access"
+                },
+                "odrl:constraint": {
+                    "odrl:leftOperand": {
+                        "@id": "https://w3id.org/catenax/2025/9/policy/Membership"
+                    },
+                    "odrl:operator": {
+                        "@id": "odrl:eq"
+                    },
+                    "odrl:rightOperand": "active"
+                }
+            },
+            "odrl:prohibition": [],
+            "odrl:obligation": []
+        },
+        "@context": {
+            "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+            "edc": "https://w3id.org/edc/v0.0.1/ns/",
+            "odrl": "http://www.w3.org/ns/odrl/2/"
+        }
+    },
+    {
+        "@id": "ichub:policy:dtr:NAcSUVyZVUhs7XzdGObQHw",
+        "@type": "PolicyDefinition",
+        "createdAt": 1796998476918,
+        "policy": {
+            "@id": "e3fb42f5-cf36-4b74-9012-31a6d86b7cec",
+            "@type": "odrl:Set",
+            "odrl:permission": {
+                "odrl:action": {
+                    "@id": "odrl:use"
+                },
+                "odrl:constraint": {
+                    "odrl:and": [
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/FrameworkAgreement"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:eq"
+                            },
+                            "odrl:rightOperand": "DataExchangeGovernance:1.0"
+                        },
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/Membership"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:eq"
+                            },
+                            "odrl:rightOperand": "active"
+                        },
+                        {
+                            "odrl:leftOperand": {
+                                "@id": "https://w3id.org/catenax/2025/9/policy/UsagePurpose"
+                            },
+                            "odrl:operator": {
+                                "@id": "odrl:isAnyOf"
+                            },
+                            "odrl:rightOperand": "cx.core.digitalTwinRegistry:1"
+                        }
+                    ]
+                }
+            },
+            "odrl:prohibition": [],
+            "odrl:obligation": []
+        },
+        "@context": {
+            "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+            "edc": "https://w3id.org/edc/v0.0.1/ns/",
+            "odrl": "http://www.w3.org/ns/odrl/2/"
+        }
+    },
+    {
+        "@id": "someone-elses:policy:12345",
+        "@type": "PolicyDefinition",
+        "createdAt": 1796998477248,
+        "policy": {
+            "@id": "5f4f5260-1b1e-4c7e-9e0a-588b61d3bfcc",
+            "@type": "odrl:Set",
+            "odrl:permission": {
+                "odrl:action": {
+                    "@id": "https://w3id.org/catenax/2025/9/policy/access"
+                },
+                "odrl:constraint": {
+                    "odrl:leftOperand": {
+                        "@id": "https://w3id.org/catenax/2025/9/policy/Membership"
+                    },
+                    "odrl:operator": {
+                        "@id": "odrl:eq"
+                    },
+                    "odrl:rightOperand": "active"
+                }
+            },
+            "odrl:prohibition": [],
+            "odrl:obligation": []
+        },
+        "@context": {
+            "@vocab": "https://w3id.org/edc/v0.0.1/ns/",
+            "edc": "https://w3id.org/edc/v0.0.1/ns/",
+            "odrl": "http://www.w3.org/ns/odrl/2/"
+        }
+    }
+]
