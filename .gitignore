@@ -29,3 +29,6 @@ __pycache__/
 # if shipped.
 .env*
 !.env.example
+
+# The second participant TESTING.md step 4 has you copy out of compose/participant.
+compose/participant-b/

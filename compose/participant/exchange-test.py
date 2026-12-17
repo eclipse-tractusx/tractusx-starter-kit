@@ -58,13 +58,22 @@ if "--in-cluster" in sys.argv:
     # Some hosts cannot reach published container ports. Re-run this script
     # inside the compose network, where the ports are irrelevant.
     here = os.path.dirname(os.path.abspath(__file__))
+    # Anything set in the environment is forwarded, so the same flag drives a
+    # second participant: MGMT_URL=http://cp-b:8081/management DSP_URL=...
+    forward = {
+        "BPN": setting("BPN"),
+        "EDC_MGMT_API_KEY": setting("EDC_MGMT_API_KEY"),
+        "MGMT_URL": setting("MGMT_URL", "http://edc-controlplane:8081/management"),
+    }
+    if os.environ.get("DSP_URL"):
+        forward["DSP_URL"] = os.environ["DSP_URL"]
+    passthrough = []
+    for name, value in forward.items():
+        passthrough += ["-e", "%s=%s" % (name, value)]
     with open(__file__, "rb") as source:
         sys.exit(subprocess.run(
-            ["docker", "compose", "exec", "-T",
-             "-e", "BPN=" + ENV.get("BPN", ""),
-             "-e", "EDC_MGMT_API_KEY=" + ENV.get("EDC_MGMT_API_KEY", ""),
-             "-e", "MGMT_URL=http://edc-controlplane:8081/management",
-             "ich-backend", "python3", "-"],
+            ["docker", "compose", "exec", "-T"] + passthrough
+            + ["ich-backend", "python3", "-"],
             stdin=source, cwd=here, check=False).returncode)
 
 
@@ -160,9 +169,10 @@ edr = call("/v3/edrs/%s/dataaddress"
            % (match[0].get("transferProcessId") or match[0]["@id"]))
 
 endpoint = edr["endpoint"].rstrip("/")
-if "localhost" not in MGMT:             # running inside the compose network
-    # The EDR advertises the host-side address; from in here the data plane
-    # is edc-dataplane:8081 whatever port the host published.
+# Only rewrite a host-side address. When the provider advertises a real
+# hostname -- a second participant on a shared network -- that name is the
+# one to use, and redirecting it here would pull from the wrong data plane.
+if "localhost" not in MGMT and urllib.parse.urlsplit(endpoint).hostname == "localhost":
     endpoint = urllib.parse.urlunsplit(
         urllib.parse.urlsplit(endpoint)._replace(netloc="edc-dataplane:8081"))
 # proxyPath appends to a baseUrl that already ends in /api/v3.

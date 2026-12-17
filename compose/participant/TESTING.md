@@ -3,11 +3,11 @@
 This walks the participant profile from an empty `.env` to a completed
 contract negotiation and data transfer.
 
-The profile deploys **one** participant, and steps 0–3 need only that one
-BPN: step 3 runs a complete exchange with the connector acting as both
-provider and consumer. Step 4 adds a realistic two-sided exchange, and that
-one needs a **second BPN in the same dataspace** — two BPNs from different
-dataspaces cannot talk to each other.
+Every step runs on **one** BPN. Step 3 exchanges data with the connector
+acting as both provider and consumer; step 4 runs two separate connectors
+that share the same BPN. A second BPN is needed only to test a policy that
+discriminates by business partner number, which step 4 notes where it
+applies.
 
 Work through the steps in order. Each ends in a check, and a failed check is
 worth fixing before moving on: most problems here are identity problems, and
@@ -191,19 +191,20 @@ This is the cheapest proof that the whole exchange chain works. What it does
 
 ## Step 4 — a full exchange between two local participants
 
-Contract negotiation and transfer are callback-based **in both directions**:
-a partner must be able to reach the address in `EDC_DSP_CALLBACK_ADDRESS`. On
-a laptop that address is not publicly reachable, so a remote partner cannot
-complete a negotiation with you without a tunnel or a public deployment.
+Step 3 proves the chain, but one connector plays both parts. This runs two
+separate connectors — their own databases, Vaults and ports — exchanging data
+over real bidirectional DSP.
 
-Running both sides locally avoids that entirely. The two connectors reach each
-other over a shared Docker network, and only identity traffic leaves the
-machine.
+It needs **no second BPN**. Both connectors use the one you already have: the
+BPN authenticates to the IdentityHub and satisfies the membership policy, and
+nothing in a negotiation requires the two sides to differ.
 
-You need a **second BPN in the same dataspace, with its own IdentityHub client
-secret**. Identity lives in the IdentityHub rather than in the connector, so
-reusing a BPN that is already deployed elsewhere may work, but a dedicated
-BPN is the predictable choice.
+What this cannot test is a policy that discriminates by BPN. A
+`BusinessPartnerNumber` constraint passes trivially when both sides are the
+same participant, so that case does need a second BPN.
+
+Only identity traffic leaves the machine; the connectors reach each other over
+a local Docker network.
 
 ### 4a. Create the link network
 
@@ -219,41 +220,74 @@ services:
     networks: {participant-net: , dsp-link: {aliases: [cp-a]}}
   edc-dataplane:
     networks: {participant-net: , dsp-link: {aliases: [dp-a]}}
+    environment:
+      EDC_CONTROL_ENDPOINT: http://dp-a:8084/api/control
+      EDC_DPF_SELECTOR_URL: http://cp-a:8083/control/v1/dataplanes
 EOF
-sed 's/-a\]/-b]/' /tmp/link-a.yaml > /tmp/link-b.yaml
+sed 's/-a\]/-b]/; s/dp-a:/dp-b:/; s/cp-a:/cp-b:/' /tmp/link-a.yaml > /tmp/link-b.yaml
 ```
 
-Each connector keeps `participant-net` for its own database and Vault, and
-gains `dsp-link` for protocol traffic. Always address `cp-a` / `cp-b`: both
-compose projects also register the bare service name on the link network, so
-`edc-controlplane` is ambiguous there.
+Each connector keeps `participant-net` for its database and Vault, and gains
+`dsp-link` for protocol traffic.
 
-### 4b. Point each side at its alias
+**The two environment variables are not optional.** Both compose projects
+register the bare names `edc-controlplane` and `edc-dataplane` on `dsp-link`,
+so those names become ambiguous there. Left at their defaults, B's data plane
+registers itself with **A's** control plane, A then has two data planes to
+choose from, and transfers intermittently hand out the wrong endpoint — the
+consumer is told to fetch from a data plane that cannot see the provider's
+backend. Pointing both variables at the aliases removes the ambiguity.
+
+For the same reason, always address `cp-a` / `cp-b` and `dp-a` / `dp-b` by
+alias from here on, never the bare service name.
+
+### 4b. Point A at its alias
 
 In participant A's `.env`:
 
+```bash
+cd ../participant
+sed -i -E 's|^#? ?EDC_DSP_CALLBACK_ADDRESS=.*|EDC_DSP_CALLBACK_ADDRESS=http://cp-a:8084/api/v1/dsp|' .env
+sed -i -E 's|^#? ?EDC_DATAPLANE_PUBLIC_URL=.*|EDC_DATAPLANE_PUBLIC_URL=http://dp-a:8081|' .env
 ```
-EDC_DSP_CALLBACK_ADDRESS=http://cp-a:8084/api/v1/dsp
-EDC_DATAPLANE_PUBLIC_URL=http://dp-a:8081
-```
+
+Both keys ship commented out, so the `#? ?` matters: a plain `^KEY=` pattern
+matches nothing and silently leaves the defaults in place.
 
 `EDC_DATAPLANE_PUBLIC_URL` is the data plane's public **root**, without
 `/api/public` — the suffix is appended where it is needed.
 
-Then create participant B:
+### 4c. Create participant B
 
 ```bash
-cp -r . ../participant-b
+cd ..
+cp -r participant participant-b
+cd participant-b
 ```
 
-In `../participant-b/.env`, set the second BPN and its
-`EDC_OAUTH_CLIENT_SECRET`, blank the six local secrets and re-run
-`./generate-env.sh` there so the two participants do not share passwords, and
-use `cp-b` / `dp-b` in the two URLs above.
-
-### 4c. Start both
+Every operator-issued value stays exactly as it is — same BPN, same
+`EDC_OAUTH_CLIENT_SECRET`. Only the local secrets, the host ports and the two
+URLs change:
 
 ```bash
+sed -i -E 's/^(POSTGRES_PASSWORD|EDC_DB_PASSWORD|DTR_DB_PASSWORD|ICH_DB_PASSWORD|EDC_MGMT_API_KEY|ICH_API_KEY)=.*/\1=/' .env
+sed -i -E 's/^([A-Z_]*HOST_PORT|ICH_FRONTEND_PORT)=.*/\1=/' .env
+sed -i -E 's|^#? ?EDC_DSP_CALLBACK_ADDRESS=.*|EDC_DSP_CALLBACK_ADDRESS=http://cp-b:8084/api/v1/dsp|' .env
+sed -i -E 's|^#? ?EDC_DATAPLANE_PUBLIC_URL=.*|EDC_DATAPLANE_PUBLIC_URL=http://dp-b:8081|' .env
+
+./generate-env.sh
+```
+
+It gives B its own secrets and moves every host port clear of A's, so the two
+stacks never collide.
+
+**Check:** it ends with `(nothing — .env looks complete)`.
+
+### 4d. Start both
+
+```bash
+cd ../participant
+docker compose down -v        # clears the data plane A registered in step 1
 docker compose -f docker-compose.yaml -f /tmp/link-a.yaml up -d
 
 cd ../participant-b
@@ -262,104 +296,59 @@ docker compose -p participant-b -f docker-compose.yaml -f /tmp/link-b.yaml \
 ```
 
 B needs only the connector: consuming data requires no registry or Industry
-Core Hub. B publishes the same host ports as A, so reach B through
-`docker compose -p participant-b exec` rather than `localhost`.
+Core Hub.
 
-### 4d. Provider side — publish an asset
+**Check:** each control plane has exactly one data plane, under its own alias.
 
 ```bash
-cd ../participant     # the P helper from step 1 targets this participant
-
-P assets '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@id":"test-asset-1","properties":{"description":"exchange smoke test"},
-  "dataAddress":{"@type":"DataAddress","type":"HttpData",
-    "baseUrl":"http://edc-controlplane:8080/api/check/health",
-    "proxyPath":"false"}}'
-
-P policydefinitions '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@id":"test-policy-1","policy":{"@type":"odrl:Set","odrl:permission":[],
-    "odrl:prohibition":[],"odrl:obligation":[]}}'
-
-P contractdefinitions '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@id":"test-cd-1","accessPolicyId":"test-policy-1",
-  "contractPolicyId":"test-policy-1","assetsSelector":[]}'
+cd ../participant
+docker compose exec -T edc-controlplane wget -qO- \
+  --header="X-Api-Key: $KEY" http://localhost:8081/management/v3/dataplanes \
+  | jq -r '.[].url'
 ```
 
-The asset points at the provider's own health endpoint, so the transfer
-returns real data without anything extra to run.
+One `dp-a` URL, and only one.
 
-Start with the permissive policy above, and add a Membership constraint only
-once a plain exchange works — otherwise a failure could be either the
-plumbing or the policy.
+An entry naming `edc-dataplane` is a registration left over from a run without
+the override — step 1 makes one, which is why 4d recreates A with `down -v`.
+Registrations persist in the database, so they outlive a plain restart. A
+leftover is not always fatal, but it leaves the control plane free to pick a
+data plane by a name that now resolves to the *other* participant.
 
-### 4e. Consumer side — negotiate and transfer
+### 4e. Run the exchange
+
+`exchange-test.py` drives it. It runs inside the network, so give A's helper
+container access to the link network once:
+
+```bash
+docker network connect dsp-link "$(docker compose ps -q ich-backend)"
+```
+
+Then, from `participant`, consume A's offer as B:
+
+```bash
+KB=$(grep -m1 ^EDC_MGMT_API_KEY= ../participant-b/.env | cut -d= -f2-)
+
+MGMT_URL=http://cp-b:8081/management \
+DSP_URL=http://cp-a:8084/api/v1/dsp \
+EDC_MGMT_API_KEY="$KB" ./exchange-test.py --in-cluster
+```
+
+**Check:** it ends with `Exchange complete`, and the pull line names `dp-a` —
+the provider's data plane, not `dp-b`.
+
+That is a completed exchange between two connectors: catalog, negotiation,
+agreement, transfer and data pull, with identity verified against the live
+dataspace at every step.
+
+### Cleaning up participant B
 
 ```bash
 cd ../participant-b
-KB=$(grep -m1 ^EDC_MGMT_API_KEY= .env | cut -d= -f2-)
-PB() { docker compose -p participant-b exec -T edc-controlplane \
-  wget -qO- --header="X-Api-Key: $KB" --header='Content-Type: application/json' \
-  --post-data="$2" "http://localhost:8081/management/v3/$1"; }
-
-PB catalog/request '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@type":"CatalogRequest","counterPartyId":"<A_BPN>",
-  "counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
-  "protocol":"dataspace-protocol-http"}'
+docker compose -p participant-b down -v
+cd ../participant
+docker network rm dsp-link
 ```
-
-Take the offer `@id` from `dcat:dataset[].odrl:hasPolicy`, then:
-
-```bash
-PB contractnegotiations '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@type":"ContractRequest","counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
-  "protocol":"dataspace-protocol-http",
-  "policy":{"@id":"<OFFER_ID>","@type":"odrl:Offer",
-    "odrl:assigner":{"@id":"<A_BPN>"},"odrl:target":{"@id":"test-asset-1"},
-    "odrl:permission":[],"odrl:prohibition":[],"odrl:obligation":[]}}'
-```
-
-Poll until the state is `FINALIZED` and note `contractAgreementId`:
-
-```bash
-GB() { docker compose -p participant-b exec -T edc-controlplane \
-  wget -qO- --header="X-Api-Key: $KB" "http://localhost:8081/management/v3/$1"; }
-
-GB contractnegotiations/<NEGOTIATION_ID>
-```
-
-`PB` and `GB` are participant B's pair, kept distinct from the `P` and `G`
-you defined in step 1 — those still point at participant A, and you need both
-at once here.
-
-Poll with `GB`, not `PB`: these are GET endpoints, and wget still sends a POST
-when handed an empty `--post-data`.
-
-Then transfer, and collect the Endpoint Data Reference:
-
-```bash
-PB transferprocesses '{"@context":{"@vocab":"https://w3id.org/edc/v0.0.1/ns/"},
-  "@type":"TransferRequest","counterPartyAddress":"http://cp-a:8084/api/v1/dsp",
-  "protocol":"dataspace-protocol-http","contractId":"<AGREEMENT_ID>",
-  "assetId":"test-asset-1","transferType":"HttpData-PULL"}'
-
-GB edrs/<TRANSFER_ID>/dataaddress
-```
-
-The EDR carries an `endpoint` and an `authorization` token. Request that
-endpoint with the token:
-
-```bash
-docker compose -p participant-b exec -T edc-dataplane wget -qO- \
-  --header="Authorization: <TOKEN>" "<ENDPOINT>"
-```
-
-The EDR advertises the host-side address. From inside the data plane that is
-`http://localhost:8081/api/public`, whatever port the host published.
-
-**Check:** the provider's health JSON comes back.
-
-That is a completed data exchange: catalog, negotiation, agreement, transfer
-and data pull, with both identities verified against the dataspace.
 
 ## Step 5 — through the Industry Core Hub
 
@@ -375,8 +364,8 @@ until the raw exchange works.
 
 ```bash
 docker compose down -v
-docker compose -p participant-b down -v
-docker network rm dsp-link
+docker compose -p participant-b down -v   # only if you did step 4
+docker network rm dsp-link                # only if you did step 4
 ```
 
 `-v` discards the databases. Vault runs in dev mode and keeps nothing on
