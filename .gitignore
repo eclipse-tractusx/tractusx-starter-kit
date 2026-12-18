@@ -21,3 +21,14 @@
 
 # Python bytecode from the developer toolbox scripts
 __pycache__/
+
+# Local compose environment files: these hold dataspace credentials.
+# Every .env variant, including backups people make before regenerating one.
+# .env.demo is dummy-filled: it starts the stack but reaches no dataspace,
+# while the health checks still report healthy -- useful locally, misleading
+# if shipped.
+.env*
+!.env.example
+
+# The second participant TESTING.md step 4 has you copy out of compose/participant.
+compose/participant-b/

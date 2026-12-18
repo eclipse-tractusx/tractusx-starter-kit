@@ -57,6 +57,16 @@ Not included in Level 1: Keycloak, Portal, BPDM, Discovery services, full DTR.
 - **Level 2:** interactive stepper UI to click through the first data exchange, without Postman or Bruno
 - **Level 2+:** additional configuration options, such as number of connectors, portal yes/no or wallet selection
 
+### Participant profile (available now)
+
+Ahead of the wizard, [`compose/participant/`](compose/participant/) holds a
+working Compose profile for the opposite case to Level 1: a **single company
+joining a dataspace that already exists**, with a Digital Twin Registry and the
+Industry Core Hub, rather than a self-contained sandbox. See its
+[README](compose/participant/README.md) to run it, and
+[TESTING.md](compose/participant/TESTING.md) to drive a data exchange
+through it.
+
 ### Implementation approach
 
 - Static web page with plain JavaScript in the browser, no backend
@@ -125,6 +135,16 @@ The wizard and generated Compose setup are not released yet. Visit the
 [documentation site](https://eclipse-tractusx.github.io/tractusx-starter-kit/)
 for the initial landing page, or follow [INSTALL.md](INSTALL.md) to preview it locally.
 No application build or package installation is currently required.
+
+If you already have a dataspace to join and a BPN issued for it, the
+[participant profile](compose/participant/README.md) runs today:
+
+```bash
+cd compose/participant
+cp .env.example .env
+./generate-env.sh
+docker compose --env-file .env up -d
+```
 
 ## Repository governance
 
